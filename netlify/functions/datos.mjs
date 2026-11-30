@@ -2,7 +2,7 @@
 // Lectura libre; para guardar se necesita la clave (variable CLAVE_EDICION en Netlify).
 import { getStore } from "@netlify/blobs";
 
-const PROGRAMAS = ["programa", "fallas", "dynamix"];
+const PROGRAMAS = ["programa", "fallas", "dynamix", "despiece"];
 const json = (body, status = 200) =>
   new Response(body, { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 

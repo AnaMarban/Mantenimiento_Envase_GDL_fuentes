@@ -1,0 +1,312 @@
+<title>CEMEX GDL Biblioteca de Equipos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#ffffff;--panel:#ffffff;--panel-2:#eef2f6;--line:#d8dfe7;--line-strong:#b6c2cf;
+  --fg:#121c2b;--fg-2:#475769;--fg-3:#6b7a8b;
+  --brand:#0a3a8c;--brand-soft:#e5ecf8;--brand-red:#d81e27;
+  --bad:#c62f2f;--bad-soft:#fbe4e2;--warn:#b86e00;--warn-soft:#fcefd6;--ok:#2f7d4f;--ok-soft:#e1f1e6;
+  --font-d:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --font-b:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --font-m:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --r:8px;color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:15px;line-height:1.45}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;margin:0;letter-spacing:.01em;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line-strong);background:var(--panel);border-radius:var(--r);padding:7px 12px;display:inline-flex;align-items:center;gap:6px}
+button:hover{border-color:var(--brand)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+select,input[type=search]{border:1px solid var(--line-strong);background:var(--panel);border-radius:var(--r);padding:7px 10px;font-size:15px;min-width:0}
+.mono{font-family:var(--font-m);font-variant-numeric:tabular-nums}
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.lbl{font-family:var(--font-d);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.hint{font-size:13px;color:var(--fg-3)}
+header.top{border-top:4px solid var(--brand);background:var(--panel)}
+header.top::after{content:"";display:block;height:2px;background:linear-gradient(90deg,var(--brand-red) 0 64px,var(--line) 64px)}
+.hrow{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding-block:14px 12px}
+.brand{display:grid;line-height:1.05;gap:3px}
+.brand .eb{font-family:var(--font-d);font-weight:700;font-size:15px;letter-spacing:.14em;color:var(--brand)}
+.brand .eb b{color:var(--brand-red)}
+.brand h1{font-size:28px;font-weight:700}
+.hstat{flex:1 1 260px;display:flex;gap:6px 26px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.hstat .hi{display:grid;line-height:1.2}.hstat .hi b{font-family:var(--font-d);font-size:20px;font-weight:600}
+.hstat .hi b.w{color:var(--warn)}
+.hact{display:flex;gap:8px;flex-wrap:wrap}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-block:12px}
+.tools input[type=search]{flex:1 1 280px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:5px 12px;font-size:14px;border:1px solid var(--line-strong);background:var(--panel)}
+.chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--fg-2);cursor:pointer}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;padding-block:6px 60px;align-items:start}
+@media (max-width:980px){main{grid-template-columns:1fr}aside.nav{max-height:none;position:static}aside.nav.sel{order:2}aside.nav.sel ul{display:none}}
+aside.nav{position:sticky;top:8px;max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--line);border-radius:12px}
+.mq{border-bottom:1px solid var(--line)}
+.mq>button{width:100%;border:0;border-radius:0;justify-content:space-between;padding:10px 12px;background:var(--panel-2);font-family:var(--font-d);font-size:16px;font-weight:600;text-align:left}
+.mq>button[aria-current=true]{background:var(--brand-soft);color:var(--brand)}
+.mq ul{list-style:none;margin:0;padding:4px 0}
+.mq li button{width:100%;border:0;border-radius:0;background:none;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;text-align:left;padding:6px 12px;font-size:14px;align-items:start}
+.mq li button:hover{background:var(--panel-2)}
+.mq li button[aria-current=true]{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
+.gn{font-family:var(--font-m);font-size:12px;color:var(--fg-3);padding-top:2px}
+.cnt{font-size:12px;color:var(--fg-3);white-space:nowrap}
+.cnt.w{color:var(--warn);font-weight:600}
+.view{display:grid;gap:16px;min-width:0}
+.vh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;justify-content:space-between}
+.vh h2{font-size:24px}
+.eqs{display:flex;gap:6px;flex-wrap:wrap}
+.eq{font-size:13px;border-radius:6px;background:var(--panel-2);padding:2px 8px}
+.eq b{font-family:var(--font-m);font-weight:500}
+.eq.hl{background:var(--bad-soft);color:var(--bad)}
+.ot{border:1px solid #e8a3a0;background:var(--bad-soft);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ot b{font-family:var(--font-d);font-size:17px}
+.lams{display:flex;gap:4px;flex-wrap:wrap}
+.lams button{font-family:var(--font-m);font-size:13px;padding:4px 10px}
+.lams button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.dw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1420px){.dw{grid-template-columns:1fr}}
+.frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:grid;align-self:start}
+.fbar{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.fbar .z{display:flex;gap:4px}.fbar .z button{padding:3px 10px;font-size:14px}
+.scroll{overflow:auto;max-height:72vh}
+.pic{position:relative;width:100%;margin:0 auto}
+.pic img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.hs{position:absolute;border-radius:4px;border:2px solid rgb(10 58 140 / .18);background:transparent;padding:0;margin:0;cursor:pointer;transform:translate(-3px,-3px);box-sizing:content-box}
+.hs:hover{border-color:var(--brand);background:rgb(10 58 140 / .08)}
+.hs.on{border-color:var(--brand-red);background:rgb(216 30 39 / .16);box-shadow:0 0 0 4px rgb(216 30 39 / .25)}
+.hs.on::after{content:"";position:absolute;inset:-10px;border-radius:8px;border:3px solid var(--brand-red);animation:pulso 1.4s ease-out infinite}
+.hs.g{border-color:rgb(10 58 140 / .35)}
+.hs.g.on{border-color:var(--brand-red)}
+@keyframes pulso{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.6)}}
+@media (prefers-reduced-motion:reduce){.hs.on::after{animation:none}}
+.noimg{padding:40px 16px;text-align:center;color:var(--fg-3);background:var(--panel-2)}
+.tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:78vh}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th{position:sticky;top:0;z-index:1;font-family:var(--font-d);font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line-strong);background:var(--panel-2);white-space:nowrap}
+table.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t tbody tr{cursor:pointer}
+table.t tbody tr:hover{background:var(--panel-2)}
+table.t tbody tr.on{background:var(--bad-soft)}
+table.t tbody tr.on td:first-child{box-shadow:inset 4px 0 0 var(--brand-red)}
+.cods{display:grid;gap:2px;justify-items:start;white-space:nowrap}.cods .sap{font-size:12.5px;color:var(--fg-2)}
+.pos{font-family:var(--font-d);font-size:17px;font-weight:700;color:var(--brand);text-align:center}
+.st{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.st.p{background:var(--warn-soft);color:var(--warn);border:1px dashed #d79a2b}
+.st.s{background:var(--panel-2);color:var(--fg-2)}
+.st.n{background:var(--ok-soft);color:var(--ok)}
+.num{text-align:right;font-family:var(--font-m);white-space:nowrap}
+.gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.gc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;text-align:left;background:var(--panel);align-content:start}
+.gc:hover{border-color:var(--brand)}
+.gc .gn{font-size:13px}
+.gc b{font-family:var(--font-d);font-size:16px;font-weight:600;line-height:1.2}
+.res .grp{font-size:13px;color:var(--fg-2)}
+.overlay{position:fixed;inset:0;z-index:40;background:rgb(10 16 22 / .45);display:grid;place-items:center;padding:16px}
+.mp{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--panel);border-radius:12px;border:1px solid var(--line);padding:20px;display:grid;gap:12px}
+.mp .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-size:15px}
+.kv b{font-family:var(--font-d);font-size:18px;text-align:right}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:#fff;padding:10px 16px;border-radius:var(--r);z-index:60;font-size:14px;max-width:calc(100% - 32px)}
+@media (max-width:640px){.brand h1{font-size:22px}.hstat{justify-content:flex-start}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="hrow">
+      <div class="brand"><span class="eb">CEMEX <b>GDL</b></span><h1>Biblioteca de Equipos</h1></div>
+      <div class="hstat" id="hstat"></div>
+      <div class="hact">
+        <button type="button" id="bPend">Descargar pendientes</button>
+        <button type="button" class="primary" id="bSap" hidden>Actualizar con Excel de SAP</button>
+        <input type="file" id="fSap" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+    </div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Buscar equipo, descripción o código" aria-label="Buscar equipo, descripción o código">
+      <div class="chips" id="subs" role="group" aria-label="Área"></div>
+      <label class="chk"><input type="checkbox" id="soloP"> Solo pendientes</label>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <aside class="nav" id="nav" aria-label="Máquinas y grupos"></aside>
+  <section class="view" id="view" aria-live="polite"></section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script type="application/json" id="dp-data">/*@DATA@*/</script>
+<script>
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const D=JSON.parse($("#dp-data").textContent);
+const IMG="despiece/";
+const ESTADO=["Con código","Pendiente","Sin código"];
+const S={sub:"",q:"",soloP:false,maq:null,grp:null,lam:0,pos:null,ot:null,zoom:1,sap:{},nube:null};
+const G={},M={};
+D.maqs.forEach(m=>{M[m.id]=m;m.grupos.forEach(g=>{g.maq=m;G[g.id]=g})});
+let tt;function toast(t){const x=$("#toast");x.textContent=t;x.hidden=false;clearTimeout(tt);tt=setTimeout(()=>x.hidden=true,3200)}
+
+/* código SAP vigente de una pieza: el del fabricante o el que llegó del Excel de SAP */
+function code(p){const n=S.sap[norm(p[2]).replace(/\s+/g,"")];if(p[4]!==0&&n)return {sap:n,est:3};return {sap:p[3],est:p[4]}}
+const chip=e=>e===1?'<span class="st p">Pendiente</span>':e===2?'<span class="st s">Sin código</span>':e===3?'<span class="st n">Actualizado de SAP</span>':"";
+const pend=g=>g.lams.reduce((s,l)=>s+l.pz.filter(p=>code(p).est===1||code(p).est===2).length,0);
+const total=g=>g.lams.reduce((s,l)=>s+l.pz.length,0);
+const visible=m=>!S.sub||m.sub===S.sub;
+
+function stats(){
+  let pz=0,pe=0;D.maqs.forEach(m=>m.grupos.forEach(g=>{pz+=total(g);pe+=pend(g)}));
+  $("#hstat").innerHTML=`<div class="hi"><span class="lbl">Máquinas</span><b>${D.maqs.length}</b></div><div class="hi"><span class="lbl">Refacciones</span><b>${pz.toLocaleString("es-MX")}</b></div><div class="hi"><span class="lbl">Sin código SAP</span><b class="w">${pe.toLocaleString("es-MX")}</b></div>`;
+}
+function subs(){
+  const L=[...new Set(D.maqs.map(m=>m.sub))];
+  $("#subs").innerHTML=[["","Todas"],...L.map(s=>[s,s])].map(([v,t])=>`<button type="button" class="chip" data-s="${esc(v)}" aria-pressed="${S.sub===v}">${esc(t)}</button>`).join("");
+  $$("#subs [data-s]").forEach(b=>b.onclick=()=>{S.sub=b.dataset.s;subs();nav();if(S.maq&&!visible(M[S.maq])){S.maq=null;S.grp=null}view()});
+}
+function nav(){
+  $("#nav").classList.toggle("sel",!!(S.grp||S.maq));
+  $("#nav").innerHTML=D.maqs.filter(visible).map(m=>{
+    const gs=m.grupos.filter(g=>!S.soloP||pend(g));
+    return `<div class="mq"><button type="button" data-m="${m.id}" aria-current="${S.maq===m.id&&!S.grp}"><span>${esc(m.nombre)}</span><span class="cnt">${m.grupos.length}</span></button>
+    ${S.maq===m.id?`<ul>${gs.map(g=>{const p=pend(g);return `<li><button type="button" data-g="${g.id}" aria-current="${S.grp===g.id}"><span class="gn">${esc(g.num||"—")}</span><span>${esc(g.nombre)}</span><span class="cnt${p?" w":""}">${p?p+" pend.":total(g)}</span></button></li>`}).join("")}</ul>`:""}</div>`}).join("");
+  $$("#nav [data-m]").forEach(b=>b.onclick=()=>{const k=b.dataset.m;S.maq=S.maq===k&&!S.grp?null:k;S.grp=null;S.pos=null;S.q="";$("#q").value="";nav();view()});
+  $$("#nav [data-g]").forEach(b=>b.onclick=()=>abrir(b.dataset.g));
+}
+function abrir(gid,pos,lam){const g=G[gid];if(!g)return;S.maq=g.maq.id;S.grp=gid;S.lam=lam||0;S.pos=pos||null;S.zoom=1;S.q="";$("#q").value="";
+  if(pos&&lam==null){const i=g.lams.findIndex(l=>l.pz.some(p=>p[0]===pos));if(i>=0)S.lam=i}
+  nav();view();window.scrollTo({top:0,behavior:"smooth"})}
+
+/* ---------- imagen con posiciones ---------- */
+function picHTML(img,marks,kind){
+  const w=img.w;
+  return `<div class="frame"><div class="fbar"><span class="lbl">${kind==="ov"?"Ubicación en la máquina":"Despiece"}</span>
+    <div class="z"><button type="button" data-z="-1" aria-label="Alejar">−</button><button type="button" data-z="0">Ajustar</button><button type="button" data-z="1" aria-label="Acercar">+</button></div></div>
+    <div class="scroll"><div class="pic" style="width:min(${Math.round(100*S.zoom)}%,${Math.round(66*img.w/img.h*S.zoom)}vh,${Math.round(img.w*1.6*S.zoom)}px)"><img src="${IMG+img.src}" alt="" loading="lazy" onerror="this.closest('.frame').querySelector('.scroll').innerHTML='<div class=noimg>Imagen no disponible</div>'">
+    ${marks}</div></div></div>`;
+}
+function marksDet(img){
+  return Object.entries(img.p||{}).map(([k,bs])=>bs.map(b=>`<button type="button" class="hs${S.pos===k?" on":""}" data-pos="${esc(k)}" aria-label="Posición ${esc(k)}" style="left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%;padding:3px"></button>`).join("")).join("");
+}
+function marksOv(v,g,num){
+  const want=new Set((num||"").split("-").filter(Boolean));
+  return Object.entries(v.g||{}).map(([k,bs])=>{const grp=g.maq.grupos.find(x=>x.num.split("-").includes(k));if(!grp)return "";
+    return bs.map(b=>`<button type="button" class="hs g${want.has(k)?" on":""}" data-gr="${grp.id}" aria-label="Grupo ${esc(k)}" title="${esc(grp.num+" · "+grp.nombre)}" style="left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%;padding:3px"></button>`).join("")}).join("");
+}
+function bindPic(root){
+  root.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{const z=+b.dataset.z;S.zoom=z===0?1:Math.max(1,Math.min(4,S.zoom*(z>0?1.5:1/1.5)));view(true)});
+  root.querySelectorAll(".hs[data-pos]").forEach(h=>h.onclick=()=>{S.pos=h.dataset.pos;view(true);const r=document.querySelector(`tr[data-pos="${CSS.escape(S.pos)}"]`);if(r)r.scrollIntoView({block:"nearest",behavior:"smooth"})});
+  root.querySelectorAll(".hs[data-gr]").forEach(h=>h.onclick=()=>abrir(h.dataset.gr));
+}
+function centrar(){document.querySelectorAll(".hs.on").forEach(h=>{const sc=h.closest(".scroll");if(sc){sc.scrollLeft=h.offsetLeft-sc.clientWidth/2;sc.scrollTop=h.offsetTop-sc.clientHeight/2}})}
+
+/* ---------- vistas ---------- */
+function vGrupo(keep){
+  const g=G[S.grp],m=g.maq,L=g.lams[S.lam]||g.lams[0];
+  const ot=S.ot&&g.eqs.some(e=>e[0]===S.ot);
+  let h=`<div class="vh"><div style="display:grid;gap:6px"><span class="lbl">${esc(m.nombre)}${g.num?" · Grupo "+esc(g.num):""}</span><h2>${esc(g.nombre)}</h2>
+    <div class="eqs">${g.eqs.length?g.eqs.map(e=>`<span class="eq${S.ot===e[0]?" hl":""}"><b>${esc(e[0])}</b> ${esc(e[1])}</span>`).join(""):'<span class="st p">Sin equipo en SAP</span>'}</div></div>
+    ${g.lams.length>1?`<div class="lams">${g.lams.map((l,i)=>`<button type="button" data-l="${i}" aria-pressed="${i===S.lam}">${esc(l.dib||"Lámina "+(i+1))}</button>`).join("")}</div>`:`<span class="hint mono">${esc(L.dib)}</span>`}</div>`;
+  if(ot){const e=g.eqs.find(e=>e[0]===S.ot);h+=`<div class="ot"><span class="st p" style="background:#fff">Orden de trabajo</span><b>${esc(e[0])} · ${esc(e[1])}</b></div>`}
+  if(ot&&m.vistas.length){const v=m.vistas.find(v=>Object.keys(v.g||{}).some(k=>g.num.split("-").includes(k)));if(v)h+=picHTML(v,marksOv(v,g,g.num),"ov")}
+  const pics=L.imgs.length?L.imgs.map(i=>picHTML(i,marksDet(i),"det")).join(""):`<div class="frame"><div class="noimg">Sin dibujo en el archivo del fabricante</div></div>`;
+  const hasC=L.pz.some(p=>p[5]!==""),hasS=L.pz.some(p=>p[6]!=="");
+  const rows=L.pz.filter(p=>!S.soloP||code(p).est===1||code(p).est===2).map(p=>{const c=code(p);
+    return `<tr data-pos="${esc(p[0])}" class="${S.pos&&p[0]===S.pos?"on":""}"><td class="pos">${esc(p[0])}</td><td>${esc(p[1]||"—")}</td><td class="cods"><span class="mono">${esc(p[2])}</span>${c.sap?`<span class="mono sap">SAP ${esc(c.sap)}</span>`:""}${c.est?chip(c.est):""}</td>${hasC?`<td class="num">${esc(p[5])}</td>`:""}${hasS?`<td class="num">${esc(p[6])}</td>`:""}</tr>`}).join("");
+  h+=`<div class="dw"><div style="display:grid;gap:12px">${pics}</div><div class="tbl-wrap"><table class="t"><thead><tr><th>Pos.</th><th>Descripción</th><th>Códigos</th>${hasC?"<th>Cant.</th>":""}${hasS?"<th>Stock</th>":""}</tr></thead><tbody>${rows||`<tr><td colspan="6" class="hint">Sin refacciones pendientes</td></tr>`}</tbody></table></div></div>`;
+  return h;
+}
+function vMaquina(){
+  const m=M[S.maq],gs=m.grupos.filter(g=>!S.soloP||pend(g));
+  let h=`<div class="vh"><div style="display:grid;gap:4px"><span class="lbl">${esc(m.sub)}</span><h2>${esc(m.nombre)}</h2></div><span class="hint">${m.grupos.length} grupos · ${m.grupos.reduce((s,g)=>s+total(g),0)} refacciones</span></div>`;
+  if(S.ot&&(D.mq||{})[S.ot]===m.id)h+=`<div class="ot"><span class="st p" style="background:#fff">Orden de trabajo</span><b>${esc(S.ot)}</b></div>`;
+  if(m.vistas.length)h+=`<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${m.vistas.map(v=>picHTML(v,marksOv(v,{maq:m},""),"ov")).join("")}</div>`;
+  h+=`<div class="gcards">${gs.map(g=>{const p=pend(g);return `<button type="button" class="gc" data-gr="${g.id}"><span class="gn">${g.num?"Grupo "+esc(g.num):"&nbsp;"}</span><b>${esc(g.nombre)}</b><span class="hint">${g.eqs.map(e=>e[0]).join(", ")||"Sin equipo en SAP"}</span><span class="cnt${p?" w":""}">${total(g)} refacciones${p?" · "+p+" sin código":""}</span></button>`}).join("")}</div>`;
+  return h;
+}
+function vInicio(){
+  return `<div class="gcards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.maqs.filter(visible).map(m=>{const pz=m.grupos.reduce((s,g)=>s+total(g),0),pe=m.grupos.reduce((s,g)=>s+pend(g),0),v=m.vistas[0]||(m.grupos.find(g=>g.lams[0]&&g.lams[0].imgs[0])||{lams:[{imgs:[]}]}).lams[0].imgs[0];
+    return `<button type="button" class="gc" data-mq="${m.id}" style="padding:0;overflow:hidden;gap:0">${v?`<div style="height:170px;background:#fff;border-bottom:1px solid var(--line);display:grid;place-items:center;overflow:hidden"><img src="${IMG+v.src}" alt="" loading="lazy" style="max-height:160px;max-width:100%;object-fit:contain" onerror="this.remove()"></div>`:""}
+    <div style="padding:10px 12px;display:grid;gap:3px"><span class="lbl">${esc(m.sub)}</span><b>${esc(m.nombre)}</b><span class="cnt${pe?" w":""}">${m.grupos.length} grupos · ${pz} refacciones${pe?" · "+pe+" sin código":""}</span></div></button>`}).join("")}</div>`;
+}
+function view(keep){
+  const V=$("#view");
+  if(S.q.trim()){const q=vBusquedaData();V.innerHTML=q.h;$$("#view [data-r]").forEach(tr=>tr.onclick=()=>{const r=q.out[+tr.dataset.r];abrir(r.g.id,r.p[0],r.li)});return}
+  V.innerHTML=S.grp?vGrupo(keep):S.maq?vMaquina():vInicio();
+  bindPic(V);
+  $$("#view [data-l]").forEach(b=>b.onclick=()=>{S.lam=+b.dataset.l;S.pos=null;view()});
+  $$("#view tr[data-pos]").forEach(tr=>tr.onclick=()=>{S.pos=S.pos===tr.dataset.pos?null:tr.dataset.pos;view(true);centrar()});
+  $$("#view [data-gr]").forEach(b=>b.onclick=()=>abrir(b.dataset.gr));
+  $$("#view [data-mq]").forEach(b=>b.onclick=()=>{S.maq=b.dataset.mq;S.grp=null;nav();view()});
+  if(!keep)requestAnimationFrame(centrar);
+}
+function vBusquedaData(){
+  const q=norm(S.q).trim(),tok=q.split(/\s+/).filter(Boolean),out=[];
+  D.maqs.filter(visible).forEach(m=>m.grupos.forEach(g=>{
+    const gtxt=norm(g.nombre+" "+g.eqs.map(e=>e.join(" ")).join(" ")+" "+g.num);
+    g.lams.forEach((l,li)=>l.pz.forEach(p=>{const c=code(p);if(S.soloP&&c.est===0)return;
+      if(tok.every(t=>(gtxt+" "+norm(p[1]+" "+p[2]+" "+c.sap+" "+l.dib)).includes(t)))out.push({m,g,li,p,c})}))}));
+  const h=`<div class="vh"><h2>Resultados</h2><span class="hint">${out.length>400?"400 de ":""}${out.length} refacciones</span></div>
+  ${out.length?`<div class="tbl-wrap res"><table class="t"><thead><tr><th>Equipo</th><th>Pos.</th><th>Descripción</th><th>Códigos</th></tr></thead><tbody>
+  ${out.slice(0,400).map((r,i)=>`<tr data-r="${i}"><td><b>${esc(r.g.nombre)}</b><div class="grp">${esc(r.m.nombre)}${r.g.eqs.length?" · "+esc(r.g.eqs.map(e=>e[0]).join(", ")):""}</div></td><td class="pos">${esc(r.p[0])}</td><td>${esc(r.p[1]||"—")}</td><td class="cods"><span class="mono">${esc(r.p[2])}</span>${r.c.sap?`<span class="mono sap">SAP ${esc(r.c.sap)}</span>`:""}${r.c.est?chip(r.c.est):""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Sin resultados.</p>`}`;
+  return {h,out};
+}
+
+/* ---------- Excel ---------- */
+function guardarXlsx(rows,name){
+  if(typeof XLSX==="undefined"){toast("No se pudo generar el archivo.");return}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"Pendientes");
+  const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf]));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),2000);
+}
+$("#bPend").onclick=()=>{const rows=[];D.maqs.forEach(m=>m.grupos.forEach(g=>g.lams.forEach(l=>l.pz.forEach(p=>{const c=code(p);if(c.est===1||c.est===2)rows.push({"Máquina":m.nombre,"Grupo":(g.num?g.num+" · ":"")+g.nombre,"Equipo SAP":g.eqs.map(e=>e[0]).join(", "),"Nº dibujo":l.dib,"Posición":p[0],"Descripción":p[1],"Código proveedor":p[2],"Estado":ESTADO[c.est]})}))));
+  guardarXlsx(rows,"Refacciones_sin_codigo_SAP.xlsx")};
+
+/* Excel de SAP: se buscan renglones con un código de material (1000xxxxxx) y un código de proveedor conocido */
+$("#bSap").onclick=()=>$("#fSap").click();
+$("#fSap").onchange=async ev=>{
+  const f=ev.target.files[0];ev.target.value="";if(!f)return;
+  if(typeof XLSX==="undefined"){toast("No se pudo leer el archivo.");return}
+  let wb;try{wb=XLSX.read(await f.arrayBuffer(),{type:"array"})}catch(e){toast("No se pudo leer el archivo.");return}
+  const conocidos=new Map();D.maqs.forEach(m=>m.grupos.forEach(g=>g.lams.forEach(l=>l.pz.forEach(p=>{if(p[2])conocidos.set(norm(p[2]).replace(/\s+/g,""),p)}))));
+  const nuevo={};let filas=0;
+  wb.SheetNames.forEach(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false}).forEach(r=>{
+    const vals=r.map(v=>String(v??"").trim()).filter(Boolean);
+    const mat=vals.find(v=>/^0*1000\d{6}$/.test(v));if(!mat)return;
+    const pv=vals.map(v=>norm(v).replace(/\s+/g,"")).find(v=>conocidos.has(v));if(!pv)return;
+    filas++;nuevo[pv]=mat.replace(/^0+/,"")}));
+  let llena=0,dif=0;
+  D.maqs.forEach(m=>m.grupos.forEach(g=>g.lams.forEach(l=>l.pz.forEach(p=>{const mat=nuevo[norm(p[2]).replace(/\s+/g,"")];if(!mat)return;if(p[4]!==0&&!S.sap[norm(p[2]).replace(/\s+/g,"")])llena++;else if(p[4]===0&&p[3]!==mat)dif++}))));
+  const ov=document.createElement("div");ov.className="overlay";
+  ov.innerHTML=`<div class="mp" role="dialog" aria-modal="true"><h2>${esc(f.name)}</h2>
+    <div class="kv"><span>Renglones con código de proveedor de la biblioteca</span><b>${filas}</b><span>Refacciones sin código que lo reciben</span><b>${llena}</b><span>Con un código distinto al del fabricante</span><b>${dif}</b></div>
+    <div class="row"><button type="button" data-x>Cancelar</button><button type="button" class="primary" data-ok ${llena?"":"disabled"}>Actualizar ${llena}</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector("[data-x]").onclick=()=>ov.remove();
+  ov.querySelector("[data-ok]").onclick=async()=>{
+    Object.entries(nuevo).forEach(([pv,mat])=>{S.sap[pv]=mat});
+    ov.remove();stats();nav();view();
+    if(S.nube){try{await S.nube.guardar("despiece",{sap:S.sap,archivo:f.name,fecha:new Date().toISOString()});toast(`${llena} refacciones actualizadas.`)}catch(e){toast(e.code==="clave"?"La sesión expiró. Vuelve a iniciar sesión.":"No se pudo guardar. Intenta de nuevo.")}}
+    else toast(`${llena} refacciones actualizadas.`);
+  };
+};
+
+/* ---------- arranque ---------- */
+let tq;$("#q").oninput=e=>{clearTimeout(tq);tq=setTimeout(()=>{S.q=e.target.value;view()},180)};
+$("#soloP").onchange=e=>{S.soloP=e.target.checked;nav();view()};
+const qs=new URLSearchParams((location.hash.split("?")[1])||"");
+if(qs.get("eq")&&D.eq[qs.get("eq")]){S.ot=qs.get("eq");const gid=D.eq[S.ot][0];S.maq=G[gid].maq.id;S.grp=gid}
+else if(qs.get("eq")&&(D.mq||{})[qs.get("eq")]){S.ot=qs.get("eq");S.maq=D.mq[S.ot]}
+else if(qs.get("g")&&G[qs.get("g")]){const g=G[qs.get("g")];S.maq=g.maq.id;S.grp=g.id;S.pos=qs.get("p")||null}
+stats();subs();nav();view();
+(async function(){
+  const nube=window.ECO&&window.ECO.nube;if(!nube)return;
+  const d=await nube.leer("despiece");if(d===undefined)return;
+  S.nube=nube;if(d&&d.sap){S.sap=d.sap;stats();nav();view(true)}
+  $("#bSap").hidden=!nube.clave();
+})();
+})();
+</script>

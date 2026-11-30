@@ -10,7 +10,9 @@ sin_cdn = lambda t: re.sub(r'<script src="https://cdnjs\.cloudflare\.com/[^"]*">
 
 # Programa de Mantenimiento
 seed = json.loads(rd("programas/programa/datos/seed.json"))
-programa = rd("programas/programa/src/app.html").replace("/*@CAT@*/", J(seed["cat"])).replace("/*@DATA@*/", J(seed["data"]))
+despiece_datos = json.loads(rd("programas/despiece/datos/despiece.json"))
+programa = (rd("programas/programa/src/app.html").replace("/*@CAT@*/", J(seed["cat"])).replace("/*@DATA@*/", J(seed["data"]))
+            .replace("/*@DESPEQ@*/", J(sorted(set(despiece_datos["eq"]) | set(despiece_datos.get("mq", {}))))))
 
 # Reporte de Fallas Envase
 fallas = (rd("programas/fallas/src/app.html")
@@ -22,10 +24,13 @@ fallas = (rd("programas/fallas/src/app.html")
 # Reportes Dynamix
 dynamix = rd("programas/dynamix/dynamix.html").replace("/*@DATA@*/", J(json.loads(rd("programas/dynamix/datos/semanas.json"))))
 
-for nombre, t in (("programa", programa), ("fallas", fallas), ("dynamix", dynamix)):
+# Biblioteca de Equipos (despieces del fabricante); las imágenes van aparte en sitio/despiece/
+despiece = rd("programas/despiece/app.html").replace("/*@DATA@*/", J(despiece_datos))
+
+for nombre, t in (("programa", programa), ("fallas", fallas), ("dynamix", dynamix), ("despiece", despiece)):
     assert "/*@" not in t, f"Falta reemplazar un marcador en {nombre}"
 
-MODS = {"programa": sin_cdn(programa), "fallas": sin_cdn(fallas), "dynamix": sin_cdn(dynamix)}
+MODS = {"programa": sin_cdn(programa), "fallas": sin_cdn(fallas), "dynamix": sin_cdn(dynamix), "despiece": sin_cdn(despiece)}
 logo = "data:image/png;base64," + base64.b64encode((R / "base/logo-cemex.png").read_bytes()).decode()
 
 RESET = (':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
@@ -46,4 +51,8 @@ html = ('<!doctype html><html><head><meta charset=utf8><meta name=viewport conte
         + '<script id="eco-boot">\n' + rd("base/arranque.js") + '</script>\n\n</body></html>')
 (R / "sitio").mkdir(exist_ok=True)
 (R / "sitio" / "index.html").write_text(html, encoding="utf-8")
+import shutil
+(R / "sitio" / "despiece").mkdir(exist_ok=True)
+for f in (R / "programas" / "despiece" / "img").glob("*.webp"):
+    shutil.copy2(f, R / "sitio" / "despiece" / f.name)
 print("sitio/index.html listo:", round(len(html) / 1024), "KB")

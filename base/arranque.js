@@ -1,11 +1,11 @@
 (function(){
-  var KEYS=["programa","fallas","dynamix"];
+  var KEYS=["programa","fallas","dynamix","despiece"];
   var MODS=JSON.parse(document.getElementById("eco-mods").textContent);
   var RESET=':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
   var HEAD='<title>CEMEX GDL Mantenimiento Envase</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">\n';
   var LIBS='<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>\n';
   function pick(){
-    var h=(location.hash||"").slice(1);if(KEYS.indexOf(h)>=0)return h;
+    var h=(location.hash||"").slice(1).split("?")[0];if(KEYS.indexOf(h)>=0)return h;
     try{var s=localStorage.getItem("eco.mod");if(KEYS.indexOf(s)>=0)return s}catch(e){}
     return "programa";
   }
