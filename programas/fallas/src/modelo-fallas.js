@@ -3,7 +3,7 @@ const ES={"VALORE PESO NOMINALE NON AMMESSO":"Valor de peso nominal no admitido"
 const GRUPOS=["Saco roto","Carga fallida","Pesaje fuera de rango","Detección de saco","Aire / térmico","Electrónica / módulos","Fotoceldas / obstrucción","Báscula de control"];
 const ALRE=/^L1(?: ((?:EWU|VCK) \d+))? - (\d+)\)? ?(.*)$/;
 const TCODE={"ALARM ON":0,"ALARM OFF":1,"ALARM ACK":2};
-function evType(t,d){if(t in TCODE)return TCODE[t];if(/^Communication error/i.test(d))return 3;if(/^Communication established/i.test(d))return 4;return 5}
+function evType(t,d){/* 0 on · 1 off · 2 ack · 3/4 comunicación · 5 sistema · 6 alarma leída del EWU */if(t in TCODE)return TCODE[t];if(/^Communication error/i.test(d))return 3;if(/^Communication established/i.test(d))return 4;return 5}
 function capit(s){s=s.toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1)}
 function normAlarm(d){const m=d.match(ALRE);if(!m)return null;const ewu=m[1]||"",eq=ewu?ewu.replace(/^EWU/,"Boquilla"):"Línea",cod=+m[2],txt=(m[3]||"").trim();
   const es=ES[txt]||(txt?capit(txt):`Alarma ${cod} (sin texto)`);return {eq,ewu,cod,txt,es,grp:grupo(ewu||eq,cod,txt)}}
@@ -13,10 +13,14 @@ function turnoDe(ts){const d=new Date(ts),h=d.getUTCHours();const day=Date.UTC(d
   if(h>=7&&h<15)return{t:1,dia:day};if(h>=15&&h<23)return{t:2,dia:day};return{t:3,dia:h>=23?day+864e5:day}}
 const isoD=ms=>new Date(ms).toISOString().slice(0,10);
 /* eventos: [{ts,d,t(code)}] en orden cronológico */
-function buildModel(events,prodRows){
+/* cob: {"AAAA-MM-DD": horas con archivo EWU (bit = hora)}. En esas horas las fallas 43/44/59 de boquilla salen del EWU (t=6) y no del PDF */
+function buildModel(events,prodRows,cob){
   const fallas=[],com=[],sys=[],open=new Map();let cur=null;
+  const cubierta=ts=>{if(!cob)return false;const d=new Date(ts);return !!((cob[isoD(ts)]||0)&(1<<d.getUTCHours()))};
   events.forEach(e=>{
+    if(e.t===6){const n=normAlarm(e.d);if(!n)return;const f=Object.assign({i:e.ts,f:null,src:"ewu"},n);const tt=turnoDe(e.ts);f.turno=tt.t;f.dia=isoD(tt.dia);fallas.push(f);return}
     if(e.t===0||e.t===1){const n=normAlarm(e.d);if(!n){sys.push(e);return}
+      if(n.ewu&&[43,44,59].includes(n.cod)&&cubierta(e.ts))return;
       if(e.t===0){const f=Object.assign({i:e.ts,f:null},n);const tt=turnoDe(e.ts);f.turno=tt.t;f.dia=isoD(tt.dia);open.set(e.d,f);fallas.push(f)}
       else{const f=open.get(e.d);if(f){f.f=e.ts;open.delete(e.d)}}}
     else if(e.t===3){cur={i:e.ts,f:null};const tt=turnoDe(e.ts);cur.turno=tt.t;cur.dia=isoD(tt.dia);com.push(cur)}

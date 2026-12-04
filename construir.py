@@ -19,6 +19,7 @@ fallas = (rd("programas/fallas/src/app.html")
           .replace("/*@PARSER@*/", cut(rd("programas/fallas/src/parser-ventolink.js")))
           .replace("/*@MODEL@*/", cut(rd("programas/fallas/src/modelo-fallas.js")))
           .replace("/*@PRNX@*/", cut(rd("programas/fallas/src/lector-prnx.js")))
+          .replace("/*@CSV@*/", cut(rd("programas/fallas/src/lector-csv.js")))
           .replace("/*@DATA@*/", J(json.loads(rd("programas/fallas/datos/datos.json")))))
 
 # Reportes Dynamix
@@ -30,7 +31,12 @@ despiece = rd("programas/despiece/app.html").replace("/*@DATA@*/", J(despiece_da
 for nombre, t in (("programa", programa), ("fallas", fallas), ("dynamix", dynamix), ("despiece", despiece)):
     assert "/*@" not in t, f"Falta reemplazar un marcador en {nombre}"
 
-MODS = {"programa": sin_cdn(programa), "fallas": sin_cdn(fallas), "dynamix": sin_cdn(dynamix), "despiece": sin_cdn(despiece)}
+# Programa de Mantenimiento no va en la página pública: lo entrega la función /api/datos solo con la clave.
+MODS = {"fallas": sin_cdn(fallas), "dynamix": sin_cdn(dynamix), "despiece": sin_cdn(despiece)}
+(R / "netlify" / "privado").mkdir(exist_ok=True)
+(R / "netlify" / "privado" / "programa.mjs").write_text(
+    "// Se genera con construir.py: pestaña Programa de Mantenimiento (solo con clave).\nexport default " + json.dumps(sin_cdn(programa), ensure_ascii=False) + ";\n",
+    encoding="utf-8")
 logo = "data:image/png;base64," + base64.b64encode((R / "base/logo-cemex.png").read_bytes()).decode()
 
 RESET = (':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
@@ -49,6 +55,12 @@ html = ('<!doctype html><html><head><meta charset=utf8><meta name=viewport conte
         + LIBS
         + '<script type="application/json" id="eco-mods">' + json.dumps(MODS).replace("<", "\\u003c") + '</script>\n'
         + '<script id="eco-boot">\n' + rd("base/arranque.js") + '</script>\n\n</body></html>')
+# Vista previa local (no se publica): las cuatro pestañas en un archivo que se abre con doble clic.
+previa = (html.replace('<script type="application/json" id="eco-mods">' + json.dumps(MODS).replace("<", "\\u003c"),
+                       '<script type="application/json" id="eco-mods">' + json.dumps(dict(programa=sin_cdn(programa), **MODS)).replace("<", "\\u003c"))
+              .replace('<script id="eco-boot">', '<script>window.ECO_IMG="sitio/despiece/"</script>\n<script id="eco-boot">'))
+assert previa != html
+(R / "vista_previa.html").write_text(previa, encoding="utf-8")
 (R / "sitio").mkdir(exist_ok=True)
 (R / "sitio" / "index.html").write_text(html, encoding="utf-8")
 import shutil

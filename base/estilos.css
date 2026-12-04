@@ -23,3 +23,6 @@ body header.top .eb{display:none}
 .eco-row{display:flex;gap:8px;justify-content:flex-end}
 .eco-row button{font:inherit;border:1px solid #b6c2cf;background:#fff;border-radius:8px;padding:7px 14px;cursor:pointer}
 .eco-row .eco-ok{background:#0a3a8c;border-color:#0a3a8c;color:#fff}
+@media (min-width:900px) and (max-width:1400px){.eco-nav a{padding:9px 9px 10px;font-size:15px}}
+@media (min-width:1180px){.eco-in{flex-wrap:nowrap}.eco-nav{min-width:0}.eco-acc{flex:none}}
+.eco-site{white-space:nowrap}

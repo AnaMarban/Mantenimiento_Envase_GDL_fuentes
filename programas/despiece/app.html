@@ -145,7 +145,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const D=JSON.parse($("#dp-data").textContent);
-const IMG="despiece/";
+const IMG=window.ECO_IMG||"despiece/";
 const ESTADO=["Con código","Pendiente","Sin código"];
 const S={sub:"",q:"",soloP:false,maq:null,grp:null,lam:0,pos:null,ot:null,zoom:1,sap:{},nube:null};
 const G={},M={};

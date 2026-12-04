@@ -283,6 +283,10 @@ tr.row:hover td{background:var(--accent-soft)}
         <div class="card"><div class="ch"><h2>Por turno</h2><span class="hint">T1 7–15 h · T2 15–23 h · T3 23–7 h</span></div><div class="chartbox"><canvas id="cTurno"></canvas></div></div>
         <div class="card"><div class="ch"><h2>Alarmas activas más tiempo</h2></div><div class="alist" id="largas"></div></div>
       </div>
+      <div class="card" id="alrCard" hidden>
+        <div class="ch"><h2>Última alarma por boquilla</h2><span class="hint">Archivos .alr · fecha y hora de la última vez · entre paréntesis, veces acumuladas en Ventolink</span></div>
+        <div class="tbl-wrap"><table class="t"><thead id="alrHead"></thead><tbody id="alrBody"></tbody></table></div>
+      </div>
     </div>
   </section>
 
@@ -301,7 +305,7 @@ tr.row:hover td{background:var(--accent-soft)}
 
   <section id="v-pesos" data-view hidden>
     <div style="display:grid;gap:18px">
-      <div class="ch"><h2>Peso por boquilla</h2><span class="hint">Ventolink · Eficiencia y Ventocheck</span></div>
+      <div class="ch"><h2>Peso por boquilla</h2><span class="hint">Ventomatic · EWU y Ventocheck</span></div>
       <div id="pwEmpty" hidden></div>
       <div id="pwMain" style="display:grid;gap:18px">
         <div class="kpis" id="pwKpis"></div>
@@ -358,7 +362,7 @@ tr.row:hover td{background:var(--accent-soft)}
 
 <div id="modal" class="overlay dlg" hidden>
   <div class="mp" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="mTitle">Cargar PDFs</h2><button type="button" id="mClose">Cerrar</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="mTitle">Cargar archivos de Ventolink</h2><button type="button" id="mClose">Cerrar</button></div>
     <div id="mBody" style="display:grid;gap:14px"></div>
   </div>
 </div>
@@ -376,6 +380,7 @@ tr.row:hover td{background:var(--accent-soft)}
 /*@PARSER@*/
 /*@MODEL@*/
 /*@PRNX@*/
+/*@CSV@*/
 
 /* ================= app ================= */
 const PDFJS="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
@@ -399,7 +404,7 @@ function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTim
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 
 /* ---- estado ---- */
-const S={art:null,dl:null,canEdit:null,mode:"loading",meses:new Map(),prodDocs:new Map(),pesos:{},cargas:[],M:null,tab:"resumen",logo:null,
+const S={art:null,dl:null,canEdit:null,mode:"loading",meses:new Map(),prodDocs:new Map(),pesos:{},cob:{},alr:{},cargas:[],M:null,tab:"resumen",logo:null,
   per:"7d",mesSel:"",areaMap:{},par:{area:"",es:""},freqAll:false,f:{d1:"",d2:"",tu:0,eq:"",grp:"",q:""},sort:{k:"i",dir:-1},page:0};
 function eqOrder(e){const m=e.match(/^(?:EWU|Boquilla) (\d+)/);return m?+m[1]:e==="Línea"?100:200}
 
@@ -408,10 +413,12 @@ function rebuild(){
   S.meses.forEach(d=>{const k=d.mes;(by.get(k)||by.set(k,[]).get(k)).push(d)});
   let ev=[];[...by.keys()].sort().forEach(k=>by.get(k).sort((a,b)=>(a.part||0)-(b.part||0)).forEach(d=>{ev=ev.concat(decodeMonth(d))}));
   const rows=[];S.prodDocs.forEach(d=>(d.rows||[]).forEach(r=>rows.push({fecha:r[0],turno:r[1],receta:r[2],sacos:r[3],peso:r[4],medio:r[5],linea:r[6]})));
-  S.M=buildModel(ev,rows);
-  const days=new Set(S.M.fallas.map(f=>f.dia));S.M.prod.forEach(p=>days.add(p.fecha));S.M.dias=[...days].sort();
+  S.M=buildModel(ev,rows,S.cob);
+  const days=new Set(S.M.fallas.map(f=>f.dia));S.M.prod.forEach(p=>days.add(p.fecha));
+  for(const k in S.pesos)if(S.pesos[k][0]>0||S.pesos[k][9]||S.pesos[k][10])days.add(k.slice(0,10));S.M.dias=[...days].sort();
+  const cd=Object.keys(S.cob).filter(d=>S.cob[d]).sort().pop();if(cd){const h=31-Math.clz32(S.cob[cd]);const t=Date.parse(cd+"T00:00:00Z")+h*36e5+3599e3;if(S.M.hasta==null||t>S.M.hasta)S.M.hasta=t}
   S.M.d0=S.M.dias[0]||"";S.M.d9=S.M.dias[S.M.dias.length-1]||"";
-  S.mode=ev.length||rows.length?"ok":"empty";
+  S.mode=ev.length||rows.length||Object.keys(S.pesos).length?"ok":"empty";
   applyPer(S.per,true);renderAll();
 }
 
@@ -500,7 +507,7 @@ function renderEmpty(){
   const box=$("#emptyBox");
   if(S.mode==="loading"){box.innerHTML=`<h2>Cargando historial de fallas…</h2><p class="sub" style="margin:0">Aquí aparecerán las fallas de la ensacadora por boquilla, tipo, día y turno.</p>`;return}
   box.innerHTML=`<h2>Aún no hay fallas cargadas</h2>
-    <p style="margin:0">Este tablero se llena con los PDF que exporta Ventolink IV: el <b>Historical Log Report</b> (alarmas de la ensacadora) y, si lo tienes, las <b>Estadísticas de producción</b> (sacos por turno).</p>
+    <p style="margin:0">Este tablero se llena con la carpeta de Ventomatic: <b>EWU</b> (ciclos y alarmas por boquilla), <b>VCK</b> (peso en la Ventocheck), <b>ReportProduction</b> (sacos por turno) y los <b>.alr</b> (última alarma por boquilla).</p>
     ${S.canEdit===false?"":`<button type="button" class="primary" id="emptyUp">Cargar archivos de Ventolink</button>`}`;
   if($("#emptyUp"))$("#emptyUp").onclick=openModal;
 }
@@ -566,7 +573,7 @@ function pwInsights(){
   return out}
 function renderPesos(){
   const L=pwBoq(),has=L.rows.length>0;$("#pwMain").hidden=!has;$("#pwEmpty").hidden=has;
-  if(!has){$("#pwEmpty").innerHTML=`<div class="card">${emptyState(Object.keys(S.pesos).length?"No hay datos de peso por boquilla en este periodo. Prueba con “7 días” o “Todo”.":"Todavía no hay datos de peso por boquilla. Se llenan con los reportes <b>eficiencia.prnx</b> y <b>ventocheck.prnx</b> de Ventolink.")}</div>`;return}
+  if(!has){$("#pwEmpty").innerHTML=`<div class="card">${emptyState(Object.keys(S.pesos).length?"No hay datos de peso por boquilla en este periodo. Prueba con “7 días” o “Todo”.":"Todavía no hay datos de peso por boquilla. Se llenan con los archivos <b>EWU</b> y <b>VCK</b> de Ventomatic.")}</div>`;return}
   const Lp=pwBoq(prevRange()),T=pwTot(L),Tp=Lp.lineT>=L.lineT/2?pwTot(Lp):{},act=L.filter(a=>a.n);
   const worst=act.filter(a=>a.n>=200).sort((a,b)=>a.ok-b.ok)[0]||act.sort((a,b)=>a.ok-b.ok)[0];
   const ml=act.slice().sort((a,b)=>b.c[0]-a.c[0])[0];const st=L.filter(a=>a.falt>=1).sort((a,b)=>b.falt-a.falt);
@@ -606,16 +613,16 @@ function renderResumen(){
   $$("#attn [data-i]").forEach(b=>b.onclick=()=>{const a=ins[+b.dataset.i].a;if(a)a()});
   const r=rate(F.length,sac),rp=rate(Fp.length,sacP);
   const sr=F.filter(f=>f.grp==="Saco roto").length,srp=Fp.filter(f=>f.grp==="Saco roto").length,cf=F.filter(f=>f.grp==="Carga fallida").length,cfp=Fp.filter(f=>f.grp==="Carga fallida").length;
-  const mins=F.reduce((s,f)=>s+(f.min||0),0);
+  const mins=F.reduce((s,f)=>s+(f.min||0),0),conDur=F.some(f=>f.min!=null);
   $("#kpis").innerHTML=
     `<div class="kpi hero"><span class="lbl">Fallas por cada 10,000 sacos</span><span class="v">${r!=null?nf(r,1):"—"}</span><span class="s">${r!=null?nf(F.length)+" fallas · "+nf(sac)+" sacos":"Sin producción en el periodo"}</span>${deltaTag(r,rp)}</div>`+
     `<div class="kpi"><span class="lbl">Fallas</span><span class="v">${nf(F.length)}</span><span class="s">${nf(F.length/Math.max(1,new Set(F.map(f=>f.dia)).size),0)} por día con fallas</span>${deltaTag(F.length,Fp.length)}</div>`+
     `<button type="button" class="kpi" data-g="Saco roto"><span class="lbl">Saco roto</span><span class="v" style="color:var(--g1)">${nf(sr)}</span><span class="s">${F.length?Math.round(sr/F.length*100):0}% de las fallas</span>${deltaTag(sr,srp)}</button>`+
     `<button type="button" class="kpi" data-g="Carga fallida"><span class="lbl">Intento de carga fallido</span><span class="v" style="color:var(--g2)">${nf(cf)}</span><span class="s">${F.length?Math.round(cf/F.length*100):0}% de las fallas</span>${deltaTag(cf,cfp)}</button>`+
     `<div class="kpi"><span class="lbl">Sacos producidos</span><span class="v">${sac?nf(sac):"—"}</span><span class="s">Estadísticas de producción</span>${deltaTag(sac,sacP,false)}</div>`+
-    `<div class="kpi"><span class="lbl">Tiempo con alarma activa</span><span class="v">${fDur(mins)}</span><span class="s">Suma de duraciones · incluye paros</span></div>`;
+    `<div class="kpi"><span class="lbl">Tiempo con alarma activa</span><span class="v">${conDur?fDur(mins):"—"}</span><span class="s">${conDur?"Suma de duraciones · incluye paros":"Los archivos EWU no traen la duración"}</span></div>`;
   $$("#kpis [data-g]").forEach(b=>b.onclick=()=>setFilter({grp:S.f.grp===b.dataset.g?"":b.dataset.g}));
-  matrix(fallasF({noEq:true,noGrp:true}));ring(fallasF({noEq:true}));tipos(F);porDia(F);porTurno(F);largas(F);
+  matrix(fallasF({noEq:true,noGrp:true}));ring(fallasF({noEq:true}));tipos(F);porDia(F);porTurno(F);largas(F);renderAlr();
 }
 function matrix(F){
   const cols=GRUPOS.filter(g=>F.some(f=>f.grp===g));
@@ -677,6 +684,14 @@ function porTurno(F){
   const ax=axes(false);if(sac.some(Boolean))ax.y2={position:"right",beginAtZero:true,grid:{display:false},ticks:{color:css("--fg-2")}};
   mk("cTurno",{type:"bar",data:{labels:["T1 · 7–15 h","T2 · 15–23 h","T3 · 23–7 h"],datasets:ds},options:opts({scales:ax,onHover:pointer,onClick:(ev,el)=>{if(el.length)setFilter({tu:S.f.tu===el[0].index+1?0:el[0].index+1})}})});
 }
+function renderAlr(){
+  const A=Object.values(S.alr||{}).filter(a=>!S.f.eq||S.f.eq==="Boquilla "+a.b);
+  $("#alrCard").hidden=!A.length;if(!A.length)return;
+  const cods=[...new Set(A.map(a=>a.cod))].sort((a,b)=>a-b),bs=[...new Set(A.map(a=>a.b))].sort((a,b)=>a-b);
+  const nom=c=>{const n=normAlarm(`L1 EWU 1 - ${c}) ${VM_TXT[c]||""}`.trim());return n?n.es.replace(/ \((retirarlo|revisar)\)$/,""):"Alarma "+c};
+  $("#alrHead").innerHTML=`<tr><th>Boquilla</th>${cods.map(c=>`<th title="Alarma ${c}">${esc(nom(c))}</th>`).join("")}</tr>`;
+  $("#alrBody").innerHTML=bs.map(b=>`<tr><td style="white-space:nowrap"><b>Boquilla ${b}</b></td>${cods.map(c=>{const a=A.find(x=>x.b===b&&x.cod===c);
+    return a?`<td class="mono" style="white-space:nowrap" title="Se activó ${a.on?fDT(a.on):"—"} · se apagó ${a.off?fDT(a.off):"—"} · bandera ${esc(a.flag)}">${a.on?fDT(a.on).slice(0,5)+" "+fDT(a.on).slice(11,16):"—"} <span class="hint">(${nf(a.n)})</span></td>`:`<td class="hint">—</td>`}).join("")}</tr>`).join("")}
 function largas(F){
   const L=F.filter(f=>f.min!=null).sort((a,b)=>b.min-a.min).slice(0,7);
   $("#largas").innerHTML=L.length?L.map(f=>`<button class="aitem" type="button" data-i="${S.M.fallas.indexOf(f)}"><span class="pill">${esc(f.eq)}</span><span style="min-width:0"><b>${esc(f.es)}</b><br><span class="sub">${fDT(f.i).slice(0,16)} · T${f.turno}</span></span><span class="mono" style="color:${f.min>=60?"var(--bad)":"var(--fg-2)"};font-weight:500">${fDur(f.min)}</span></button>`).join(""):emptyState("Sin fallas con estos filtros.");
@@ -877,7 +892,7 @@ function renderCargas(){
   $("#btnSeed").hidden=!(!S.art&&!S.nube&&S.canEdit!==false);
   $("#cgBody").innerHTML=S.cargas.length?S.cargas.map(c=>`<tr><td>${new Date(c.ts).toLocaleString("es-MX",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</td><td>${(c.archivos||[]).map(a=>`<div>${esc(a.n)} <span class="sub">· ${TIPOARCH[a.tipo]||a.tipo}</span></div>`).join("")}</td><td>${esc(c.periodo||"")}</td><td class="num">${nf(c.nuevos||0)}</td><td class="num">${nf(c.fallas||0)}</td><td class="num">${nf(c.prod||0)}</td></tr>`).join(""):`<tr><td colspan="6">${emptyState("Todavía no hay cargas registradas.")}</td></tr>`;
 }
-const TIPOARCH={log:"alarmas",prod:"producción",efic:"eficiencia por boquilla",vcheck:"Ventocheck"};
+const TIPOARCH={log:"alarmas",prod:"producción",efic:"eficiencia por boquilla",vcheck:"Ventocheck",ewu:"ciclos por boquilla (EWU)",vck:"Ventocheck (VCK)",prodx:"producción (Excel)",alr:"última alarma por boquilla",zip:"carpeta comprimida"};
 const VIEWS={resumen:renderResumen,pesos:renderPesos,historico:renderHistorico,pareto:renderPareto,turnos:renderTurnos,registro:renderRegistro,cargas:renderCargas};
 
 /* ---- carga de PDFs ---- */
@@ -887,8 +902,8 @@ function ensurePdf(){if(!pdfReady)pdfReady=(async()=>{await loadScript(PDFJS+"pd
 function openModal(){
   if(S.canEdit===false)return;
   $("#mTitle").textContent="Cargar archivos de Ventolink";
-  $("#mBody").innerHTML=`<p class="sub" style="margin:0">Historical Log Report (PDF) · producción, eficiencia y Ventocheck (.prnx)</p>
-    <label class="drop" id="drop" tabindex="0"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Suelta los archivos aquí o haz clic para elegirlos</b><span class="hint">PDF de alarmas · .prnx de producción, eficiencia y Ventocheck</span><input type="file" id="fileIn" accept="application/pdf,.pdf,.prnx" multiple hidden></label>
+  $("#mBody").innerHTML=`<p class="sub" style="margin:0">Carpeta de Ventomatic: EWU_*.csv · VCK_*.csv · *_ReportProduction.xlsx · *.alr (sueltos o en .zip)</p>
+    <label class="drop" id="drop" tabindex="0"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Suelta los archivos aquí o haz clic para elegirlos</b><span class="hint">Puedes seleccionar todos los archivos de la carpeta o el .zip · también acepta el Historical Log Report (PDF) y los .prnx</span><input type="file" id="fileIn" accept=".csv,.xlsx,.alr,.zip,application/pdf,.pdf,.prnx" multiple hidden></label>
     <div id="upProg" hidden style="display:grid;gap:6px"><div class="sub" id="upMsg"></div><div class="prog"><i id="upBar"></i></div></div>
     <div class="err" id="upErr"></div><div id="upRes"></div>`;
   $("#modal").hidden=false;
@@ -906,11 +921,31 @@ async function gunzipText(f){const buf=await f.arrayBuffer();const u=new Uint8Ar
   if(u[0]===0x1f&&u[1]===0x8b){if(typeof DecompressionStream==="undefined")throw new Error("Este navegador no puede abrir archivos .prnx; usa Chrome o Edge actualizados.");
     return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text()}
   return new TextDecoder().decode(u)}
+/* archivos de la carpeta de Ventomatic (sueltos o dentro de un .zip) */
+async function leerVentomatic(files,msg,bar,err){
+  const L={ewu:[],vck:[],prodx:[],alr:[]},nm={ewu:[],vck:[],prodx:[],alr:[]};let vacios=0;
+  const add=(n,u8)=>{const t=vmTipo(n);if(!t||t==="zip")return;if(!u8.length){vacios++;return}nm[t].push(n.split("/").pop());L[t].push({n,u8})};
+  for(const [k,f] of files.entries()){msg.textContent=`Leyendo ${f.name}…`;bar.style.width=(k/files.length*50)+"%";
+    const u8=new Uint8Array(await f.arrayBuffer());
+    if(vmTipo(f.name)==="zip"){if(typeof XLSX==="undefined")throw new Error("lib");const z=XLSX.CFB.read(u8,{type:"array"});
+      z.FileIndex.forEach((e,i)=>{if(e.type===2&&e.content)add(z.FullPaths[i],e.content instanceof Uint8Array?e.content:new Uint8Array(e.content))})}
+    else add(f.name,u8)}
+  msg.textContent="Juntando ciclos de las boquillas…";bar.style.width="60%";await new Promise(r=>setTimeout(r,30));
+  const csv=L.ewu.length||L.vck.length?vmLeerCSV({ewu:L.ewu.map(x=>vmTexto(x.u8)),vck:L.vck.map(x=>vmTexto(x.u8))}):null;
+  const prods=[];L.prodx.forEach(x=>{try{prods.push(...vmProdX(XLSX.read(x.u8,{type:"array"})))}catch(e){err.textContent+=`No se pudo leer ${x.n.split("/").pop()}. `}});
+  const alr=L.alr.map(x=>vmAlr(x.n,vmTexto(x.u8))).filter(Boolean);
+  const rng=a=>{const d=[...new Set(a.map(n=>n.match(/\d{4}-?\d{2}-?\d{2}/)).filter(Boolean).map(m=>m[0].replace(/(\d{4})-?(\d{2})-?(\d{2})/,"$3/$2")))].sort((x,y)=>x.slice(3)+x.slice(0,2)<y.slice(3)+y.slice(0,2)?-1:1);return d.length?" ("+d[0]+(d.length>1?" – "+d[d.length-1]:"")+")":""};
+  const arch=[];[["ewu","EWU"],["vck","VCK"],["prodx","ReportProduction"],["alr","alarmas .alr"]].forEach(([t,l])=>{if(nm[t].length)arch.push({n:`${nm[t].length} ${nm[t].length===1?"archivo":"archivos"} ${l}${t==="alr"?"":rng(nm[t])}`,tipo:t})});
+  return {csv,prods,alr,arch,vacios}}
 async function handleFiles(files){
-  files=files.filter(f=>/\.(pdf|prnx)$/i.test(f.name)||f.type==="application/pdf");
+  const vm=files.filter(f=>vmTipo(f.name));
+  files=files.filter(f=>!vmTipo(f.name)&&(/\.(pdf|prnx)$/i.test(f.name)||f.type==="application/pdf"));
   const err=$("#upErr");err.textContent="";$("#upRes").innerHTML="";
-  if(!files.length){err.textContent="Elige el PDF de alarmas y/o los reportes .prnx exportados de Ventolink.";return}
+  if(!files.length&&!vm.length){err.textContent="Elige los archivos de la carpeta de Ventomatic (EWU, VCK, ReportProduction y .alr) o el .zip.";return}
   $("#upProg").hidden=false;const msg=$("#upMsg"),bar=$("#upBar");
+  let V=null;
+  if(vm.length){try{V=await leerVentomatic(vm,msg,bar,err)}catch(e){console.error(e);err.textContent+="No se pudieron leer los archivos de Ventomatic. "}
+    if(V&&V.vacios)err.textContent+=`${V.vacios} ${V.vacios===1?"archivo venía vacío":"archivos venían vacíos"} y no se tomaron en cuenta. `}
   const pdfs=files.filter(f=>!/\.prnx$/i.test(f.name));
   if(pdfs.length){try{msg.textContent="Preparando lector de PDF…";await ensurePdf()}catch(e){err.textContent="No se pudo cargar el lector de PDF. Revisa tu conexión a internet e inténtalo de nuevo.";$("#upProg").hidden=true;return}}
   const logs=[],prods=[],arch=[];let efic=null,vchk=null;
@@ -935,15 +970,17 @@ async function handleFiles(files){
       }
     }catch(e){err.textContent+=`No se pudo leer ${f.name}${e&&e.message&&/navegador/.test(e.message)?" ("+e.message+")":""}. `}
   }
+  if(V){prods.push(...V.prods);arch.push(...V.arch)}
   if(!arch.length){$("#upProg").hidden=true;return}
   msg.textContent="Juntando con el historial…";
   let r;
-  try{r=commit(logs,prods,arch,efic||vchk?{pw:pxPesos(efic,vchk),e:!!efic,v:!!vchk}:null)}
+  try{r=commit(logs,prods,arch,efic||vchk?{pw:pxPesos(efic,vchk),e:!!efic,v:!!vchk}:null,V)}
   catch(e){err.textContent="No se pudieron juntar los datos: "+(e&&e.message||"error desconocido")+".";return}
   bar.style.width="100%";
   const resumen=`Se agregaron ${nf(r.fallas)} fallas nuevas${r.pesos?" y "+nf(r.pesos)+" registros de peso por boquilla":""}.`;
+  const sinDatos=V&&V.csv?huecos(V.csv):"";
   $("#upRes").innerHTML=`<div class="sumgrid"><div><span class="lbl">Eventos nuevos</span><b>${nf(r.nuevos)}</b></div><div><span class="lbl">Fallas nuevas</span><b>${nf(r.fallas)}</b></div><div><span class="lbl">Ya estaban</span><b>${nf(r.repetidos)}</b></div><div><span class="lbl">Filas de producción</span><b>${nf(r.prod)}</b></div><div><span class="lbl">Peso por boquilla</span><b>${nf(r.pesos)}</b></div></div>
-    <p class="sub" style="margin:0" id="upPub">${r.periodo?"Periodo de alarmas: "+esc(r.periodo)+". ":""}</p>`;
+    <p class="sub" style="margin:0" id="upPub">${r.periodo?"Periodo: "+esc(r.periodo)+". ":""}${sinDatos?"Sin ciclos de las boquillas: "+esc(sinDatos)+". ":""}</p>`;
   msg.textContent="Publicando para todos…";
   try{const st=await persist(resumen);
     if(st==="published"){msg.textContent="Listo. Actualizando la página…";return}
@@ -955,8 +992,14 @@ async function handleFiles(files){
       st==="too_large"?"El tablero ya es demasiado grande para guardarse completo. Avísale a quien lo administra.":"No se pudo publicar. Vuelve a intentarlo en un momento.";
   }catch(e){msg.textContent="No se publicó.";err.textContent="No se pudo publicar ("+(e&&e.code||e&&e.message||"error")+"). Vuelve a intentarlo en un momento."}
 }
-function commit(logs,prods,arch,pw){
+/* horas sin ningún archivo EWU entre la primera y la última hora leídas */
+function huecos(c){if(c.desde==null)return"";const a=Math.floor(c.desde/36e5)*36e5,b=Math.floor(c.hasta/36e5)*36e5,out=[];let ini=null;
+  for(let t=a;t<=b+36e5;t+=36e5){const d=new Date(t).toISOString().slice(0,10),h=new Date(t).getUTCHours(),hay=t>b||!!((c.cob[d]||0)&(1<<h));
+    if(!hay&&ini==null)ini=t;if(hay&&ini!=null){if(t-ini>=2*36e5){const x=fDT(ini),y=fDT(t);out.push(x.slice(0,5)+" "+x.slice(11,13)+":00–"+(x.slice(0,10)===y.slice(0,10)?"":y.slice(0,5)+" ")+y.slice(11,13)+":00")}ini=null}}
+  return out.join(", ")}
+function commit(logs,prods,arch,pw,V){
   const fallasAntes=S.M?S.M.fallas.length:0;let nuevos=0,repetidos=0;
+  if(V&&V.csv){logs=logs.concat(V.csv.eventos).sort((a,b)=>a.ts-b.ts);for(const d in V.csv.cob)S.cob[d]=(S.cob[d]||0)|V.csv.cob[d]}
   const by=packMonths(logs);
   for(const mes of Object.keys(by).sort()){
     const olds=[...S.meses.values()].filter(d=>d.mes===mes);const oldE=olds.sort((a,b)=>(a.part||0)-(b.part||0)).flatMap(decodeMonth);
@@ -974,9 +1017,13 @@ function commit(logs,prods,arch,pw){
   let pesos=0;
   if(pw){for(const [k,n] of Object.entries(pw.pw)){const c=(S.pesos[k]||[null,null,null,null,null,null,null,null,null]).slice();
       if(pw.e)for(let i=0;i<4;i++)c[i]=n[i];if(pw.v)for(let i=4;i<9;i++)c[i]=n[i];S.pesos[k]=c;pesos++}}
+  if(V&&V.csv)for(const [k,n] of Object.entries(V.csv.pesos)){S.pesos[k]=vmUnir(S.pesos[k],n);pesos++}
+  if(V)V.alr.forEach(a=>{const k=a.b+"|"+a.flag,o=S.alr[k];if(!o||a.tx>=o.tx)S.alr[k]=a});
   rebuild();
   const fallas=S.M.fallas.length-fallasAntes;
-  const periodo=logs.length?fDT(logs[0].ts).slice(0,16)+" – "+fDT(logs[logs.length-1].ts).slice(0,16):"";
+  let p0=logs.length?logs[0].ts:null,p1=logs.length?logs[logs.length-1].ts:null;
+  if(V&&V.csv&&V.csv.desde!=null){p0=p0==null?V.csv.desde:Math.min(p0,V.csv.desde);p1=p1==null?V.csv.hasta:Math.max(p1,V.csv.hasta)}
+  const periodo=p0!=null?fDT(p0).slice(0,16)+" – "+fDT(p1).slice(0,16):"";
   S.cargas.unshift({ts:Date.now(),archivos:arch.map(a=>({n:a.n,tipo:a.tipo})),periodo,nuevos,fallas,prod:prods.length,pesos});
   S.dirty=true;renderAll();
   return {nuevos,fallas,repetidos,prod:prods.length,periodo,pesos};
@@ -986,7 +1033,7 @@ function commit(logs,prods,arch,pw){
 const RESET=':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
 const HEADBITS='<title>CEMEX GDL Fallas Envase</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">\n';
 const LIBS='<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>\n';
-function snapshot(){return {v:2,meses:Object.fromEntries(S.meses),prod:Object.fromEntries(S.prodDocs),pesos:S.pesos,cargas:S.cargas.slice(0,300),areas:S.areaMap,logo:S.logo||null}}
+function snapshot(){return {v:2,meses:Object.fromEntries(S.meses),prod:Object.fromEntries(S.prodDocs),pesos:S.pesos,cob:S.cob,alr:S.alr,cargas:S.cargas.slice(0,300),areas:S.areaMap,logo:S.logo||null}}
 function pageHTML(D){const g=id=>document.getElementById(id).outerHTML;
   const frag=HEADBITS+g("fe-css")+"\n"+g("fe-shell")+'\n<div id="fe-root"></div>\n'+g("fe-mount")+"\n"+LIBS+
     '<script type="application/json" id="fe-data">'+JSON.stringify(D).replace(/</g,"\\u003c")+'<\/script>\n'+g("fe-app");
@@ -1031,7 +1078,7 @@ async function saveFile(name,buf){const type=/\.html$/.test(name)?"text/html":"a
 (function(){const h=location.hash.slice(1),t=VIEWS[h]?h:(ls("fe.tab")||"resumen");S.tab=VIEWS[t]?t:"resumen";$$("#tabs [role=tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===S.tab))})();
 function loadData(remoto){let D=remoto||null;if(!D)try{D=JSON.parse(document.getElementById("fe-data").textContent)}catch(e){}
   if(!D&&window.FALLAS_SEED){const s=window.FALLAS_SEED;D={meses:{},prod:{},pesos:s.pesos||{},cargas:s.cargas||[],areas:s.areas||{},logo:null};(s.meses||[]).forEach(d=>D.meses[d.part?d.mes+"."+(d.part+1):d.mes]=d);(s.prod||[]).forEach(d=>D.prod[d.mes]=d)}
-  D=D||{};S.meses=new Map(Object.entries(D.meses||{}));S.prodDocs=new Map(Object.entries(D.prod||{}));S.pesos=D.pesos||{};S.cargas=D.cargas||[];S.areaMap=D.areas||{};S.logo=D.logo||null;
+  D=D||{};S.meses=new Map(Object.entries(D.meses||{}));S.prodDocs=new Map(Object.entries(D.prod||{}));S.pesos=D.pesos||{};S.cob=D.cob||{};S.alr=D.alr||{};S.cargas=D.cargas||[];S.areaMap=D.areas||{};S.logo=D.logo||null;
   if(!S.logo&&window.FALLAS_LOGO)S.logo=window.FALLAS_LOGO}
 if(window.ECO&&window.ECO.nube)S.canEdit=false;
 loadData();rebuild();
