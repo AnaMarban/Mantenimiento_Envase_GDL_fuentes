@@ -26,7 +26,10 @@ fallas = (rd("programas/fallas/src/app.html")
 dynamix = rd("programas/dynamix/dynamix.html").replace("/*@DATA@*/", J(json.loads(rd("programas/dynamix/datos/semanas.json"))))
 
 # Biblioteca de Equipos (despieces del fabricante); las imágenes van aparte en sitio/despiece/
-despiece = rd("programas/despiece/app.html").replace("/*@DATA@*/", J(despiece_datos))
+_eqs = set(despiece_datos["eq"]) | set(despiece_datos.get("mq", {}))
+_sap = {c[0]: [c[1], c[3], c[7], c[8], c[9], c[10]] for c in seed["cat"] if c[0] in _eqs and len(c) > 10}
+despiece = (rd("programas/despiece/app.html").replace("/*@DATA@*/", J(despiece_datos))
+            .replace("/*@SAPEQ@*/", J(_sap)))
 
 for nombre, t in (("programa", programa), ("fallas", fallas), ("dynamix", dynamix), ("despiece", despiece)):
     assert "/*@" not in t, f"Falta reemplazar un marcador en {nombre}"

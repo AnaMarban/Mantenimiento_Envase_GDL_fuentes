@@ -167,7 +167,7 @@ const DIAS=["LUNES","MARTES","MIÉRCOLES","JUEVES","VIERNES","SÁBADO"],ESP=["ME
 const PRIOSAP={2:"2 · Hasta 2 días",3:"3 · Hasta 1 semana",4:"4 · Hasta 30 días"};
 let D=null,CAT=new Map();
 try{D=JSON.parse($("#pg-data").textContent)}catch(e){}
-try{JSON.parse($("#pg-cat").textContent).forEach(r=>CAT.set(r[0],{eq:r[0],cc:r[1],den:r[2],ut:r[3],utd:r[4],pt:r[5],sup:r[6]}))}catch(e){}
+try{JSON.parse($("#pg-cat").textContent).forEach(r=>CAT.set(r[0],{eq:r[0],cc:r[1],den:r[2],ut:r[3],utd:r[4],pt:r[5],sup:r[6],coste:r[7]||"",cpl:r[8]||"",cemp:r[9]||"",nid:r[10]||""}))}catch(e){}
 const DESPEQ=new Set((()=>{try{return JSON.parse($("#pg-desp").textContent)}catch(e){return []}})());
 const S={canEdit:null,art:null,dl:null,dirty:false,tab:"prog"};
 function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,4200)}
@@ -278,7 +278,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#modal").hidden=t
 function avisoRows(){return inProg().map((a,i)=>{const e=eqInfo(a);return {a,i,e,ps:prioSap(i)}})}
 const ptoT=e=>e==="ELEC"?"ELE":e;
 function textoLargo(a){return a.det+"\n"+a.src.map(s=>s[0]+": "+s[1]+(s[3]?" ("+s[3]+")":"")).join("\n")}
-function campos(r){const e=r.e;return [["Equipo",e?e.eq:""],["Ubicación técnica",e?e.ut:""],["Descripción breve",r.a.act],["Prioridad",String(r.ps)],["Pto. trabajo resp.",ptoT(r.a.esp)],["Centro planif.","EG86"],["Texto largo",textoLargo(r.a)]]}
+function campos(r){const e=r.e;return [["Equipo",e?e.eq:""],["Campo clasif.",e?e.cc:""],["Ubicación técnica",e?e.ut:""],["Descripción breve",r.a.act],["Prioridad",String(r.ps)],["Pto. trabajo resp.",ptoT(r.a.esp)],["Centro planif.",e&&e.cpl||"EG86"],["Ce. emplazamiento",e?e.cemp:""],["Centro de coste",e?e.coste:""],["Nº identif. técnica",e?e.nid:""],["Texto largo",textoLargo(r.a)]].filter(([k,v])=>v!==""||k==="Equipo"||k==="Texto largo")}
 async function copiar(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
   try{const x=document.createElement("textarea");x.value=t;x.style.position="fixed";x.style.opacity="0";document.body.appendChild(x);x.select();const ok=document.execCommand("copy");x.remove();return ok}catch(e){return false}}
 function renderSap(){
@@ -317,7 +317,7 @@ function xlsProg(){if(typeof XLSX==="undefined")return toast("No se pudo cargar 
   const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:4},{wch:16},{wch:38},{wch:24},{wch:14},{wch:44},{wch:12},{wch:9},{wch:11}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Semana "+D.semana);wbSave(wb,`Programa_Semana_${D.semana}.xlsx`)}
 function xlsSap(){if(typeof XLSX==="undefined")return toast("No se pudo cargar la librería de Excel.");
-  const T=D.tickets||{};const rows=avisoRows().map(r=>({"#":r.i+1,"Aviso SAP":(T[r.a.id]||{}).av||"","Equipo":r.e?r.e.eq:"","Campo clasif.":r.e?r.e.cc:"","Denominación equipo":r.e?r.e.den:"","Ubicación técnica":r.e?r.e.ut:"","Descripción breve":r.a.act,"Texto largo":textoLargo(r.a).replace(/\n/g," | "),"Prioridad":r.ps,"Pto. trabajo resp.":ptoT(r.a.esp),"Centro planif.":"EG86","Día":r.a.dia}));
+  const T=D.tickets||{};const rows=avisoRows().map(r=>({"#":r.i+1,"Aviso SAP":(T[r.a.id]||{}).av||"","Equipo":r.e?r.e.eq:"","Campo clasif.":r.e?r.e.cc:"","Denominación equipo":r.e?r.e.den:"","Ubicación técnica":r.e?r.e.ut:"","Centro planif.":r.e&&r.e.cpl||"EG86","Ce. emplazamiento":r.e?r.e.cemp:"","Centro de coste":r.e?r.e.coste:"","Nº identif. técnica":r.e?r.e.nid:"","Descripción breve":r.a.act,"Texto largo":textoLargo(r.a).replace(/\n/g," | "),"Prioridad":r.ps,"Pto. trabajo resp.":ptoT(r.a.esp),"Día":r.a.dia}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"Tickets");wbSave(wb,`Tickets_SAP_Semana_${D.semana}.xlsx`)}
 async function saveFile(name,buf){
   if(S.dl){try{const r=await S.dl.save({filename:name,data:buf});if(r&&r.status==="saved")toast("Archivo descargado.");return}catch(e){if(e&&e.code!=="unavailable"){toast("No se descargó el archivo.");return}}}

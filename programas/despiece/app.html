@@ -61,6 +61,11 @@ aside.nav{position:sticky;top:8px;max-height:calc(100vh - 24px);overflow:auto;bo
 .vh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;justify-content:space-between}
 .vh h2{font-size:24px}
 .eqs{display:flex;gap:6px;flex-wrap:wrap}
+.cods .cd .sap{font-size:inherit;color:inherit}.cods .cd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}.cods .cl{min-width:118px;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#5b6472)}
+.pzsap{margin-top:2px;font-size:12.5px}.pzsap summary{cursor:pointer;color:var(--blue,#0b3d91);font-weight:600;font-size:12px}
+.pzsap dl{display:grid;grid-template-columns:auto auto;gap:2px 10px;margin:6px 0 2px;padding:8px 10px;background:#f3f5f8;border-radius:6px;white-space:nowrap}.pzsap dt{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:#5b6472;align-self:center}.pzsap dd{margin:0}
+.sapd{margin-top:8px;font-size:13px}.sapd summary{cursor:pointer;color:var(--muted,#5b6472);font-weight:600}
+.sapw{overflow-x:auto;margin-top:6px}.sapt{border-collapse:collapse;min-width:640px;width:100%}.sapt th,.sapt td{text-align:left;padding:5px 8px;border-bottom:1px solid #e3e7ee;white-space:nowrap}.sapt th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:#5b6472;background:#f3f5f8}
 .eq{font-size:13px;border-radius:6px;background:var(--panel-2);padding:2px 8px}
 .eq b{font-family:var(--font-m);font-weight:500}
 .eq.hl{background:var(--bad-soft);color:var(--bad)}
@@ -139,14 +144,17 @@ table.t tbody tr.on td:first-child{box-shadow:inset 4px 0 0 var(--brand-red)}
 </main>
 <div class="toast" id="toast" hidden></div>
 <script type="application/json" id="dp-data">/*@DATA@*/</script>
+<script type="application/json" id="dp-sap">/*@SAPEQ@*/</script>
 <script>
 (function(){
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function sapTbl(eqs){const L=eqs.filter(e=>SAP[e[0]]);if(!L.length)return "";
+  return `<details class="sapd"><summary>Datos SAP del equipo</summary><div class="sapw"><table class="sapt"><thead><tr><th>Equipo</th><th>Campo clasif.</th><th>Ubicación técnica</th><th>Centro de coste</th><th>Centro planif.</th><th>Ce. emplaz.</th><th>Nº identif. técn.</th></tr></thead><tbody>${L.map(e=>`<tr><td class="mono">${esc(e[0])}</td>${SAP[e[0]].map(v=>`<td class="mono">${esc(v||"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`}
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
-const D=JSON.parse($("#dp-data").textContent);
+const D=JSON.parse($("#dp-data").textContent);let SAP={};try{SAP=JSON.parse($("#dp-sap").textContent)||{}}catch(e){}
 const IMG=window.ECO_IMG||"despiece/";
-const ESTADO=["Con código","Pendiente","Sin código"];
+const ESTADO=["Con código","Pendiente de alta","Sin código"];
 const S={sub:"",q:"",soloP:false,maq:null,grp:null,lam:0,pos:null,ot:null,zoom:1,sap:{},nube:null};
 const G={},M={};
 D.maqs.forEach(m=>{M[m.id]=m;m.grupos.forEach(g=>{g.maq=m;G[g.id]=g})});
@@ -154,7 +162,14 @@ let tt;function toast(t){const x=$("#toast");x.textContent=t;x.hidden=false;clea
 
 /* código SAP vigente de una pieza: el del fabricante o el que llegó del Excel de SAP */
 function code(p){const n=S.sap[norm(p[2]).replace(/\s+/g,"")];if(p[4]!==0&&n)return {sap:n,est:3};return {sap:p[3],est:p[4]}}
-const chip=e=>e===1?'<span class="st p">Pendiente</span>':e===2?'<span class="st s">Sin código</span>':e===3?'<span class="st n">Actualizado de SAP</span>':"";
+const chip=e=>e===1?'<span class="st p">Pendiente de alta</span>':e===2?'<span class="st s">Sin código</span>':e===3?'<span class="st n">Actualizado de SAP</span>':"";
+/* celda de códigos: cada código con su nombre, para saber cuál falta */
+function cods(p,c,eqs){
+  const L=(eqs||[]).filter(e=>SAP[e[0]]);
+  return `<div class="cd"><span class="cl">Nº parte fabricante</span><span class="mono">${p[2]?esc(p[2]):"—"}</span></div>`+
+    `<div class="cd"><span class="cl">Código SAP</span>${c.sap?`<span class="mono sap">${esc(c.sap)}</span>`:""}${c.est?chip(c.est):""}</div>`+
+    (p[7]&&p[7]!==c.sap?`<div class="cd"><span class="cl">Otro código SAP</span><span class="mono sap">${esc(p[7])}</span></div>`:"")+
+    (L.length?`<details class="pzsap"><summary>Datos SAP</summary>${L.map(e=>{const x=SAP[e[0]];return `<dl>${[["Equipo",e[0]],["Campo clasif.",x[0]],["Ubicación técnica",x[1]],["Centro de coste",x[2]],["Centro planif.",x[3]],["Ce. emplazamiento",x[4]],["Nº identif. técn.",x[5]]].map(([k,v])=>`<dt>${k}</dt><dd class="mono">${esc(v||"—")}</dd>`).join("")}</dl>`}).join("")}</details>`:"")}
 const pend=g=>g.lams.reduce((s,l)=>s+l.pz.filter(p=>code(p).est===1||code(p).est===2).length,0);
 const total=g=>g.lams.reduce((s,l)=>s+l.pz.length,0);
 const visible=m=>!S.sub||m.sub===S.sub;
@@ -209,14 +224,14 @@ function vGrupo(keep){
   const g=G[S.grp],m=g.maq,L=g.lams[S.lam]||g.lams[0];
   const ot=S.ot&&g.eqs.some(e=>e[0]===S.ot);
   let h=`<div class="vh"><div style="display:grid;gap:6px"><span class="lbl">${esc(m.nombre)}${g.num?" · Grupo "+esc(g.num):""}</span><h2>${esc(g.nombre)}</h2>
-    <div class="eqs">${g.eqs.length?g.eqs.map(e=>`<span class="eq${S.ot===e[0]?" hl":""}"><b>${esc(e[0])}</b> ${esc(e[1])}</span>`).join(""):'<span class="st p">Sin equipo en SAP</span>'}</div></div>
+    <div class="eqs">${g.eqs.length?g.eqs.map(e=>`<span class="eq${S.ot===e[0]?" hl":""}"><b>${esc(e[0])}</b> ${esc(e[1])}</span>`).join(""):'<span class="st p">Sin equipo en SAP</span>'}</div>${sapTbl(g.eqs)}</div>
     ${g.lams.length>1?`<div class="lams">${g.lams.map((l,i)=>`<button type="button" data-l="${i}" aria-pressed="${i===S.lam}">${esc(l.dib||"Lámina "+(i+1))}</button>`).join("")}</div>`:`<span class="hint mono">${esc(L.dib)}</span>`}</div>`;
   if(ot){const e=g.eqs.find(e=>e[0]===S.ot);h+=`<div class="ot"><span class="st p" style="background:#fff">Orden de trabajo</span><b>${esc(e[0])} · ${esc(e[1])}</b></div>`}
   if(ot&&m.vistas.length){const v=m.vistas.find(v=>Object.keys(v.g||{}).some(k=>g.num.split("-").includes(k)));if(v)h+=picHTML(v,marksOv(v,g,g.num),"ov")}
   const pics=L.imgs.length?L.imgs.map(i=>picHTML(i,marksDet(i),"det")).join(""):`<div class="frame"><div class="noimg">Sin dibujo en el archivo del fabricante</div></div>`;
   const hasC=L.pz.some(p=>p[5]!==""),hasS=L.pz.some(p=>p[6]!=="");
   const rows=L.pz.filter(p=>!S.soloP||code(p).est===1||code(p).est===2).map(p=>{const c=code(p);
-    return `<tr data-pos="${esc(p[0])}" class="${S.pos&&p[0]===S.pos?"on":""}"><td class="pos">${esc(p[0])}</td><td>${esc(p[1]||"—")}</td><td class="cods"><span class="mono">${esc(p[2])}</span>${c.sap?`<span class="mono sap">SAP ${esc(c.sap)}</span>`:""}${c.est?chip(c.est):""}</td>${hasC?`<td class="num">${esc(p[5])}</td>`:""}${hasS?`<td class="num">${esc(p[6])}</td>`:""}</tr>`}).join("");
+    return `<tr data-pos="${esc(p[0])}" class="${S.pos&&p[0]===S.pos?"on":""}"><td class="pos">${esc(p[0])}</td><td>${esc(p[1]||"—")}</td><td class="cods">${cods(p,c,g.eqs)}</td>${hasC?`<td class="num">${esc(p[5])}</td>`:""}${hasS?`<td class="num">${esc(p[6])}</td>`:""}</tr>`}).join("");
   h+=`<div class="dw"><div style="display:grid;gap:12px">${pics}</div><div class="tbl-wrap"><table class="t"><thead><tr><th>Pos.</th><th>Descripción</th><th>Códigos</th>${hasC?"<th>Cant.</th>":""}${hasS?"<th>Stock</th>":""}</tr></thead><tbody>${rows||`<tr><td colspan="6" class="hint">Sin refacciones pendientes</td></tr>`}</tbody></table></div></div>`;
   return h;
 }
@@ -235,10 +250,11 @@ function vInicio(){
 }
 function view(keep){
   const V=$("#view");
-  if(S.q.trim()){const q=vBusquedaData();V.innerHTML=q.h;$$("#view [data-r]").forEach(tr=>tr.onclick=()=>{const r=q.out[+tr.dataset.r];abrir(r.g.id,r.p[0],r.li)});return}
+  if(S.q.trim()){const q=vBusquedaData();V.innerHTML=q.h;$$("#view .pzsap").forEach(d=>d.onclick=e=>e.stopPropagation());$$("#view [data-r]").forEach(tr=>tr.onclick=()=>{const r=q.out[+tr.dataset.r];abrir(r.g.id,r.p[0],r.li)});return}
   V.innerHTML=S.grp?vGrupo(keep):S.maq?vMaquina():vInicio();
   bindPic(V);
   $$("#view [data-l]").forEach(b=>b.onclick=()=>{S.lam=+b.dataset.l;S.pos=null;view()});
+  $$("#view .pzsap").forEach(d=>d.onclick=e=>e.stopPropagation());
   $$("#view tr[data-pos]").forEach(tr=>tr.onclick=()=>{S.pos=S.pos===tr.dataset.pos?null:tr.dataset.pos;view(true);centrar()});
   $$("#view [data-gr]").forEach(b=>b.onclick=()=>abrir(b.dataset.gr));
   $$("#view [data-mq]").forEach(b=>b.onclick=()=>{S.maq=b.dataset.mq;S.grp=null;nav();view()});
@@ -252,7 +268,7 @@ function vBusquedaData(){
       if(tok.every(t=>(gtxt+" "+norm(p[1]+" "+p[2]+" "+c.sap+" "+l.dib)).includes(t)))out.push({m,g,li,p,c})}))}));
   const h=`<div class="vh"><h2>Resultados</h2><span class="hint">${out.length>400?"400 de ":""}${out.length} refacciones</span></div>
   ${out.length?`<div class="tbl-wrap res"><table class="t"><thead><tr><th>Equipo</th><th>Pos.</th><th>Descripción</th><th>Códigos</th></tr></thead><tbody>
-  ${out.slice(0,400).map((r,i)=>`<tr data-r="${i}"><td><b>${esc(r.g.nombre)}</b><div class="grp">${esc(r.m.nombre)}${r.g.eqs.length?" · "+esc(r.g.eqs.map(e=>e[0]).join(", ")):""}</div></td><td class="pos">${esc(r.p[0])}</td><td>${esc(r.p[1]||"—")}</td><td class="cods"><span class="mono">${esc(r.p[2])}</span>${r.c.sap?`<span class="mono sap">SAP ${esc(r.c.sap)}</span>`:""}${r.c.est?chip(r.c.est):""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Sin resultados.</p>`}`;
+  ${out.slice(0,400).map((r,i)=>`<tr data-r="${i}"><td><b>${esc(r.g.nombre)}</b><div class="grp">${esc(r.m.nombre)}${r.g.eqs.length?" · "+esc(r.g.eqs.map(e=>e[0]).join(", ")):""}</div></td><td class="pos">${esc(r.p[0])}</td><td>${esc(r.p[1]||"—")}</td><td class="cods">${cods(r.p,r.c,r.g.eqs)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Sin resultados.</p>`}`;
   return {h,out};
 }
 

@@ -351,6 +351,10 @@ tr.row:hover td{background:var(--accent-soft)}
   <section id="v-cargas" data-view hidden>
     <div style="display:grid;gap:12px">
       <div class="ch"><h2>Actualizaciones</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="btnSeed" hidden>Descargar página actualizada</button><button type="button" class="primary" id="btnUpload2">Cargar archivos de Ventolink</button></div></div>
+      <div class="card" id="autoCard" hidden>
+        <div class="ch"><h2>Envío automático</h2><span class="hint" id="auEstado"></span></div>
+        <div id="auBody" style="display:grid;gap:12px"></div>
+      </div>
       <div class="tbl-wrap"><table class="t"><thead><tr><th>Fecha de carga</th><th>Archivos</th><th>Periodo</th><th class="num">Eventos nuevos</th><th class="num">Fallas nuevas</th><th class="num">Filas de producción</th></tr></thead><tbody id="cgBody"></tbody></table></div>
     </div>
   </section>
@@ -888,11 +892,11 @@ function openFalla(idx){
 }
 
 /* ---- Actualizaciones ---- */
-function renderCargas(){
+function renderCargas(){renderAuto();
   $("#btnSeed").hidden=!(!S.art&&!S.nube&&S.canEdit!==false);
   $("#cgBody").innerHTML=S.cargas.length?S.cargas.map(c=>`<tr><td>${new Date(c.ts).toLocaleString("es-MX",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</td><td>${(c.archivos||[]).map(a=>`<div>${esc(a.n)} <span class="sub">· ${TIPOARCH[a.tipo]||a.tipo}</span></div>`).join("")}</td><td>${esc(c.periodo||"")}</td><td class="num">${nf(c.nuevos||0)}</td><td class="num">${nf(c.fallas||0)}</td><td class="num">${nf(c.prod||0)}</td></tr>`).join(""):`<tr><td colspan="6">${emptyState("Todavía no hay cargas registradas.")}</td></tr>`;
 }
-const TIPOARCH={log:"alarmas",prod:"producción",efic:"eficiencia por boquilla",vcheck:"Ventocheck",ewu:"ciclos por boquilla (EWU)",vck:"Ventocheck (VCK)",prodx:"producción (Excel)",alr:"última alarma por boquilla",zip:"carpeta comprimida"};
+const TIPOARCH={log:"alarmas",prod:"producción",efic:"eficiencia por boquilla",vcheck:"Ventocheck",ewu:"ciclos por boquilla (EWU)",vck:"Ventocheck (VCK)",prodx:"producción (Excel)",alr:"última alarma por boquilla",zip:"carpeta comprimida",auto:"carpeta conectada"};
 const VIEWS={resumen:renderResumen,pesos:renderPesos,historico:renderHistorico,pareto:renderPareto,turnos:renderTurnos,registro:renderRegistro,cargas:renderCargas};
 
 /* ---- carga de PDFs ---- */
@@ -992,12 +996,72 @@ async function handleFiles(files){
       st==="too_large"?"El tablero ya es demasiado grande para guardarse completo. Avísale a quien lo administra.":"No se pudo publicar. Vuelve a intentarlo en un momento.";
   }catch(e){msg.textContent="No se publicó.";err.textContent="No se pudo publicar ("+(e&&e.code||e&&e.message||"error")+"). Vuelve a intentarlo en un momento."}
 }
+/* ==== Envío automático: revisa una carpeta (la de Ventomatic, compartida por red) cada cierto tiempo y publica lo que cambió ==== */
+const AU={on:false,dir:null,cada:10,vistos:{},timer:null,ocupado:false,log:[],ult:null,ultEnv:null,perm:"none"};
+const auSoporta=()=>typeof window.showDirectoryPicker==="function"&&typeof indexedDB!=="undefined";
+function auDB(){return new Promise((ok,ko)=>{const r=indexedDB.open("eco-envio",1);r.onupgradeneeded=()=>r.result.createObjectStore("k");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function auGet(k){try{const db=await auDB();return await new Promise(ok=>{const q=db.transaction("k").objectStore("k").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)})}catch(e){return undefined}}
+async function auSet(k,v){try{const db=await auDB();await new Promise(ok=>{const t=db.transaction("k","readwrite");t.objectStore("k").put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
+function auLog(t,ok){AU.log.unshift({ts:Date.now(),t,ok});AU.log=AU.log.slice(0,40);auSet("log",AU.log);renderAuto()}
+async function auPermiso(pedir){if(!AU.dir)return AU.perm="none";
+  try{let p=await AU.dir.queryPermission({mode:"read"});if(p!=="granted"&&pedir)p=await AU.dir.requestPermission({mode:"read"});return AU.perm=p}catch(e){return AU.perm="denied"}}
+async function auArchivos(dir,pre,out,nivel){
+  for await(const [n,h] of dir.entries()){if(h.kind==="file"){const t=vmTipo(n);if(t&&t!=="zip")out.push({h,ruta:pre+n})}else if(nivel<2)await auArchivos(h,pre+n+"/",out,nivel+1)}
+  return out}
+async function auRevisar(manual){
+  if(AU.ocupado||!AU.dir)return;AU.ocupado=true;renderAuto();
+  try{
+    if(await auPermiso(manual)!=="granted"){auLog("Sin permiso para leer la carpeta.",false);return}
+    const hs=await auArchivos(AU.dir,"",[],0),nuevos=[],marca={};
+    for(const x of hs){const f=await x.h.getFile();const m=f.size+"|"+f.lastModified;marca[x.ruta]=m;if(AU.vistos[x.ruta]!==m)nuevos.push(f)}
+    AU.ult=Date.now();auSet("ult",AU.ult);
+    if(!nuevos.length){AU.vistos=marca;auSet("vistos",marca);auLog(`Sin cambios · ${nf(hs.length)} archivos en la carpeta`,true);return}
+    const d=await S.nube.leer("fallas");if(d===undefined)throw new Error("no se pudo leer el tablero");
+    if(d){loadData(d);rebuild()}
+    const sink={textContent:"",style:{}},V=await leerVentomatic(nuevos,sink,sink,sink);
+    const r=commit([],V.prods,V.arch,null,V,true);
+    const st=await persist("");
+    if(st!=="saved")throw new Error(st==="readonly"?"la sesión se cerró, inicia sesión de nuevo":"no se pudo publicar");
+    AU.vistos=marca;auSet("vistos",marca);AU.ultEnv=Date.now();auSet("ultEnv",AU.ultEnv);
+    auLog(`${nf(nuevos.length)} ${nuevos.length===1?"archivo nuevo o modificado":"archivos nuevos o modificados"} · ${nf(r.fallas)} fallas nuevas · ${nf(r.pesos)} registros de peso${V.vacios?" · "+V.vacios+" vacíos":""}`,true);
+  }catch(e){auLog("Error: "+(e&&e.message||"desconocido"),false)}
+  finally{AU.ocupado=false;renderAuto()}}
+function auProgramar(){clearInterval(AU.timer);AU.timer=null;if(AU.on&&AU.dir)AU.timer=setInterval(()=>auRevisar(false),AU.cada*6e4)}
+async function auElegir(){try{const h=await window.showDirectoryPicker({id:"ventomatic",mode:"read"});AU.dir=h;AU.vistos={};await auSet("dir",h);await auSet("vistos",{});AU.perm="granted";auLog(`Carpeta conectada: ${h.name}`,true);if(AU.on){auProgramar();auRevisar(true)}}catch(e){if(e&&e.name!=="AbortError")auLog("No se pudo abrir la carpeta.",false)}}
+async function auIniciar(){if(!AU.dir)return auElegir();AU.on=true;auSet("on",true);auProgramar();await auRevisar(true)}
+function auDetener(){AU.on=false;auSet("on",false);auProgramar();auLog("Envío automático detenido",true)}
+function renderAuto(){
+  const c=$("#autoCard");if(!c)return;const vis=!!(S.nube&&S.canEdit);c.hidden=!vis;if(!vis)return;
+  if(!auSoporta()){$("#auEstado").textContent="";$("#auBody").innerHTML=`<p class="sub" style="margin:0">Disponible en Google Chrome o Microsoft Edge.</p>`;return}
+  const hora=t=>t?new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
+  const pend=AU.on&&AU.dir&&AU.perm!=="granted";
+  $("#auEstado").innerHTML=AU.ocupado?"Revisando…":pend?`<b style="color:var(--warn,#b45309)">En pausa · falta permiso</b>`:AU.on?`<b style="color:var(--ok,#15803d)">Activo</b>`:"Detenido";
+  $("#auBody").innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span>Carpeta: <b>${AU.dir?esc(AU.dir.name):"sin conectar"}</b></span>
+      <label style="display:flex;gap:6px;align-items:center">Revisar cada <select id="auCada">${[5,10,15,30,60].map(m=>`<option value="${m}"${m===AU.cada?" selected":""}>${m} min</option>`).join("")}</select></label>
+      <span style="flex:1"></span>
+      <button type="button" id="auDir">${AU.dir?"Cambiar carpeta":"Conectar carpeta"}</button>
+      ${AU.dir?`<button type="button" id="auYa"${AU.ocupado?" disabled":""}>Revisar ahora</button>`:""}
+      ${pend?`<button type="button" class="primary" id="auPerm">Reanudar</button>`:AU.on?`<button type="button" id="auStop">Detener</button>`:`<button type="button" class="primary" id="auGo"${AU.dir?"":" disabled"}>Iniciar</button>`}
+    </div>
+    <div class="sub">Última revisión: <b>${hora(AU.ult)}</b> · Último envío: <b>${hora(AU.ultEnv)}</b></div>
+    ${AU.log.length?`<div class="tbl-wrap"><table class="t"><thead><tr><th>Hora</th><th>Resultado</th></tr></thead><tbody>${AU.log.slice(0,8).map(l=>`<tr><td class="mono" style="white-space:nowrap">${hora(l.ts)}</td><td${l.ok?"":' style="color:var(--bad,#b91c1c)"'}>${esc(l.t)}</td></tr>`).join("")}</tbody></table></div>`:""}`;
+  const on=(id,f)=>{const b=$("#"+id);if(b)b.onclick=f};
+  on("auDir",auElegir);on("auYa",()=>auRevisar(true));on("auGo",auIniciar);on("auStop",auDetener);
+  on("auPerm",async()=>{if(await auPermiso(true)==="granted"){auProgramar();auRevisar(true)}else renderAuto()});
+  const sel=$("#auCada");if(sel)sel.onchange=()=>{AU.cada=+sel.value;auSet("cada",AU.cada);auProgramar()}}
+async function auBoot(){
+  if(!S.nube||!S.canEdit||!auSoporta()){renderAuto();return}
+  const [dir,cada,vistos,log,on,ult,ultEnv]=await Promise.all(["dir","cada","vistos","log","on","ult","ultEnv"].map(auGet));
+  Object.assign(AU,{dir:dir||null,cada:cada||10,vistos:vistos||{},log:log||[],on:!!on,ult:ult||null,ultEnv:ultEnv||null});
+  if(AU.dir)await auPermiso(false);
+  if(AU.on&&AU.perm==="granted"){auProgramar();auRevisar(false)}else renderAuto()}
 /* horas sin ningún archivo EWU entre la primera y la última hora leídas */
 function huecos(c){if(c.desde==null)return"";const a=Math.floor(c.desde/36e5)*36e5,b=Math.floor(c.hasta/36e5)*36e5,out=[];let ini=null;
   for(let t=a;t<=b+36e5;t+=36e5){const d=new Date(t).toISOString().slice(0,10),h=new Date(t).getUTCHours(),hay=t>b||!!((c.cob[d]||0)&(1<<h));
     if(!hay&&ini==null)ini=t;if(hay&&ini!=null){if(t-ini>=2*36e5){const x=fDT(ini),y=fDT(t);out.push(x.slice(0,5)+" "+x.slice(11,13)+":00–"+(x.slice(0,10)===y.slice(0,10)?"":y.slice(0,5)+" ")+y.slice(11,13)+":00")}ini=null}}
   return out.join(", ")}
-function commit(logs,prods,arch,pw,V){
+function commit(logs,prods,arch,pw,V,auto){
   const fallasAntes=S.M?S.M.fallas.length:0;let nuevos=0,repetidos=0;
   if(V&&V.csv){logs=logs.concat(V.csv.eventos).sort((a,b)=>a.ts-b.ts);for(const d in V.csv.cob)S.cob[d]=(S.cob[d]||0)|V.csv.cob[d]}
   const by=packMonths(logs);
@@ -1024,7 +1088,13 @@ function commit(logs,prods,arch,pw,V){
   let p0=logs.length?logs[0].ts:null,p1=logs.length?logs[logs.length-1].ts:null;
   if(V&&V.csv&&V.csv.desde!=null){p0=p0==null?V.csv.desde:Math.min(p0,V.csv.desde);p1=p1==null?V.csv.hasta:Math.max(p1,V.csv.hasta)}
   const periodo=p0!=null?fDT(p0).slice(0,16)+" – "+fDT(p1).slice(0,16):"";
-  S.cargas.unshift({ts:Date.now(),archivos:arch.map(a=>({n:a.n,tipo:a.tipo})),periodo,nuevos,fallas,prod:prods.length,pesos});
+  const ent={ts:Date.now(),archivos:arch.map(a=>({n:a.n,tipo:a.tipo})),periodo,nuevos,fallas,prod:prods.length,pesos,p0,p1},c0=S.cargas[0];
+  /* el envío automático junta en un solo renglón todos sus envíos del mismo día */
+  if(auto&&c0&&c0.auto&&new Date(c0.ts).toDateString()===new Date().toDateString()){
+    c0.ts=ent.ts;c0.rev=(c0.rev||1)+1;c0.nuevos+=nuevos;c0.fallas+=fallas;c0.prod+=ent.prod;c0.pesos=(c0.pesos||0)+pesos;
+    if(p0!=null){c0.p0=c0.p0==null?p0:Math.min(c0.p0,p0);c0.p1=c0.p1==null?p1:Math.max(c0.p1,p1);c0.periodo=fDT(c0.p0).slice(0,16)+" – "+fDT(c0.p1).slice(0,16)}
+    c0.archivos=[{n:`Envío automático · ${c0.rev} envíos en el día`,tipo:"auto"}]}
+  else S.cargas.unshift(auto?Object.assign(ent,{auto:true,rev:1,archivos:[{n:"Envío automático · 1 envío en el día",tipo:"auto"}]}):ent);
   S.dirty=true;renderAll();
   return {nuevos,fallas,repetidos,prod:prods.length,periodo,pesos};
 }
@@ -1087,7 +1157,7 @@ try{const n=sessionStorage.getItem("fe.note");if(n){sessionStorage.removeItem("f
   const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
   const nube=window.ECO&&window.ECO.nube;
   if(nube){const d=await nube.leer("fallas");
-    if(d!==undefined){S.nube=nube;if(d){loadData(d);rebuild()}S.canEdit=!!nube.clave();renderAll();return}
+    if(d!==undefined){S.nube=nube;if(d){loadData(d);rebuild()}S.canEdit=!!nube.clave();renderAll();auBoot();return}
     S.canEdit=false;renderAll();return}
   const [art,dl,us]=await Promise.all([use("artifact"),use("downloads"),use("user")]);
   S.art=art;S.dl=dl;
