@@ -237,10 +237,12 @@ tr.row:hover td{background:var(--accent-soft)}
     <div class="seg" id="per" role="group" aria-label="Periodo">
       <button type="button" data-p="dia" aria-pressed="false">Último día</button>
       <button type="button" data-p="7d" aria-pressed="true">7 días</button>
+      <button type="button" data-p="sem" aria-pressed="false">Semana</button>
       <button type="button" data-p="mes" aria-pressed="false" id="perMes">Mes</button>
       <button type="button" data-p="todo" aria-pressed="false">Todo</button>
       <button type="button" data-p="custom" aria-pressed="false">Fechas…</button>
     </div>
+    <select id="semSel" aria-label="Semana" hidden></select>
     <select id="mesSel" aria-label="Mes"></select>
     <span class="grp" id="custom" hidden><input type="date" id="fD1" aria-label="Desde"> a <input type="date" id="fD2" aria-label="Hasta"></span>
     <div class="seg" id="tur" role="group" aria-label="Turno">
@@ -409,7 +411,7 @@ function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorag
 
 /* ---- estado ---- */
 const S={art:null,dl:null,canEdit:null,mode:"loading",meses:new Map(),prodDocs:new Map(),pesos:{},cob:{},alr:{},cargas:[],M:null,tab:"resumen",logo:null,
-  per:"7d",mesSel:"",areaMap:{},par:{area:"",es:""},freqAll:false,f:{d1:"",d2:"",tu:0,eq:"",grp:"",q:""},sort:{k:"i",dir:-1},page:0};
+  per:"7d",mesSel:"",semSel:"",areaMap:{},par:{area:"",es:""},freqAll:false,f:{d1:"",d2:"",tu:0,eq:"",grp:"",q:""},sort:{k:"i",dir:-1},page:0};
 function eqOrder(e){const m=e.match(/^(?:EWU|Boquilla) (\d+)/);return m?+m[1]:e==="Línea"?100:200}
 
 function rebuild(){
@@ -431,11 +433,17 @@ function applyPer(p,silent){
   S.per=p;const M=S.M;if(!M||!M.d9)return;
   if(p==="todo"){S.f.d1="";S.f.d2=""}
   else if(p==="mes"){const ms=monthsAll();if(!ms.includes(S.mesSel))S.mesSel=ms[ms.length-1];S.f.d1=S.mesSel+"-01";S.f.d2=endOfMonth(S.mesSel)}
+  else if(p==="sem"){const ws=weeksAll();if(!ws.includes(S.semSel))S.semSel=ws[ws.length-1];S.f.d1=S.semSel;S.f.d2=addD(S.semSel,6)}
   else if(p==="7d"){S.f.d1=addD(M.d9,-6);S.f.d2=M.d9}
   else if(p==="dia"){S.f.d1=M.d9;S.f.d2=M.d9}
   else if(p==="custom"){if(!S.f.d1)S.f.d1=M.d0;if(!S.f.d2)S.f.d2=M.d9}
   S.page=0;if(!silent)renderAll();
 }
+/* semanas de lunes a domingo; la clave es la fecha del lunes */
+function lunes(d){const t=Date.parse(d+"T00:00:00Z"),w=(new Date(t).getUTCDay()+6)%7;return new Date(t-w*864e5).toISOString().slice(0,10)}
+function semNum(l){const t=new Date(Date.parse(l+"T00:00:00Z")+3*864e5),y=t.getUTCFullYear(),j=Date.UTC(y,0,4),l1=j-((new Date(j).getUTCDay()+6)%7)*864e5;return 1+Math.round((t-l1)/6048e5)}
+function weeksAll(){return [...new Set(S.M.dias.map(lunes))].sort()}
+const semName=l=>`Semana ${semNum(l)} · ${fDs(l)} – ${fDs(addD(l,6))} ${addD(l,6).slice(0,4)}`;
 function monthsAll(){return [...new Set(S.M.dias.map(d=>d.slice(0,7)))].sort()}
 function endOfMonth(m){const y=+m.slice(0,4),mo=+m.slice(5,7);return new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10)}
 function prevMonth(m){const y=+m.slice(0,4),mo=+m.slice(5,7);return mo===1?(y-1)+"-12":y+"-"+p2(mo-1)}
@@ -452,6 +460,7 @@ function setFilter(p){Object.assign(S.f,p);S.page=0;renderAll()}
 function setRangeDay(a,b){S.per="custom";S.f.d1=a;S.f.d2=b||a;S.page=0}
 $$("#per [data-p]").forEach(b=>b.onclick=()=>applyPer(b.dataset.p));
 $("#mesSel").onchange=e=>{S.mesSel=e.target.value;applyPer("mes")};
+$("#semSel").onchange=e=>{S.semSel=e.target.value;applyPer("sem")};
 $$("#tur [data-tu]").forEach(b=>b.onclick=()=>setFilter({tu:+b.dataset.tu}));
 $("#fD1").onchange=e=>{S.per="custom";setFilter({d1:e.target.value})};$("#fD2").onchange=e=>{S.per="custom";setFilter({d2:e.target.value})};
 $("#fEq").onchange=e=>setFilter({eq:e.target.value});$("#fGrp").onchange=e=>setFilter({grp:e.target.value});
@@ -462,9 +471,11 @@ function renderBar(){
   $("#custom").hidden=S.per!=="custom";
   const ms=monthsAll();const om=ms.slice().reverse().map(m=>`<option value="${m}">${mesName(m)}</option>`).join("");if($("#mesSel").innerHTML!==om)$("#mesSel").innerHTML=om;
   $("#mesSel").value=S.mesSel||ms[ms.length-1];$("#mesSel").hidden=S.per!=="mes";
+  const ws=weeksAll();const ow=ws.slice().reverse().map(w=>`<option value="${w}">${semName(w)}</option>`).join("");if($("#semSel").innerHTML!==ow)$("#semSel").innerHTML=ow;
+  $("#semSel").value=S.semSel||ws[ws.length-1]||"";$("#semSel").hidden=S.per!=="sem";
   ["#fD1","#fD2"].forEach(s=>{$(s).min=M.d0;$(s).max=M.d9});$("#fD1").value=S.f.d1;$("#fD2").value=S.f.d2;
   const {a,b}=range();
-  $("#prange").innerHTML=S.per==="mes"?`<b>${mesName(S.mesSel)}</b> · ${S.M.dias.filter(d=>d>=a&&d<=b).length} días con datos`:a===b?`<b>${fDs(a)} ${a.slice(0,4)}</b>`:`<b>${fDs(a)}</b> – <b>${fDs(b)} ${b.slice(0,4)}</b> · ${dSpan(a,b)} días`;
+  $("#prange").innerHTML=S.per==="sem"?`<b>Semana ${semNum(a)}</b> · ${fDs(a)} – ${fDs(b)} ${b.slice(0,4)} · ${S.M.dias.filter(d=>d>=a&&d<=b).length} días con datos`:S.per==="mes"?`<b>${mesName(S.mesSel)}</b> · ${S.M.dias.filter(d=>d>=a&&d<=b).length} días con datos`:a===b?`<b>${fDs(a)} ${a.slice(0,4)}</b>`:`<b>${fDs(a)}</b> – <b>${fDs(b)} ${b.slice(0,4)}</b> · ${dSpan(a,b)} días`;
   const ch=[];if(S.f.eq)ch.push(["eq",S.f.eq]);if(S.f.grp)ch.push(["grp",S.f.grp]);if(S.f.q)ch.push(["q","“"+S.f.q+"”"]);
   $("#active").innerHTML=ch.map(([k,v])=>`<button type="button" class="fchip" data-k="${k}" aria-label="Quitar filtro ${esc(v)}">${esc(v)} <span aria-hidden="true">✕</span></button>`).join("")+(ch.length>1?`<button type="button" class="link" id="clrAll" style="font-size:13px">Quitar todo</button>`:"");
   $$("#active [data-k]").forEach(b=>b.onclick=()=>setFilter({[b.dataset.k]:""}));if($("#clrAll"))$("#clrAll").onclick=()=>setFilter({eq:"",grp:"",q:""});
