@@ -1,0 +1,25 @@
+ACTUALIZACION: seleccion de MULTIPLES carpetas en "Actualizaciones" (Reporte de Fallas Envase)
+================================================================================
+
+Este .zip trae dos archivos ya listos, en la misma estructura de tu repo:
+
+  programas/fallas/src/app.html   -> el codigo fuente modificado
+  sitio/index.html                -> la pagina ya reconstruida (por si no quieres correr construir.py)
+
+COMO APLICARLO
+--------------
+1. Extrae este .zip DENTRO de la carpeta de tu repo (C:\...\Mantenimiento_Envase_GDL_fuentes),
+   aceptando reemplazar los dos archivos.
+
+2. (Recomendado) vuelve a construir para que todo quede consistente:
+       python construir.py
+
+3. Sube a GitHub:
+       git add -A
+       git commit -m "Actualizaciones: seleccion de multiples carpetas"
+       git push
+
+4. Netlify redespliega solo (~1 min). Recarga la pagina en la Coolby, inicia sesion,
+   y en Actualizaciones veras el boton "Agregar carpeta" (puedes conectar varias y quitarlas con la X).
+
+NOTA: la carpeta que ya tenias conectada no se pierde; se migra sola a la nueva lista.

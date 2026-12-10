@@ -997,22 +997,22 @@ async function handleFiles(files){
   }catch(e){msg.textContent="No se publicó.";err.textContent="No se pudo publicar ("+(e&&e.code||e&&e.message||"error")+"). Vuelve a intentarlo en un momento."}
 }
 /* ==== Envío automático: revisa una carpeta (la de Ventomatic, compartida por red) cada cierto tiempo y publica lo que cambió ==== */
-const AU={on:false,dir:null,cada:10,vistos:{},timer:null,ocupado:false,log:[],ult:null,ultEnv:null,perm:"none"};
+const AU={on:false,dirs:[],cada:10,vistos:{},timer:null,ocupado:false,log:[],ult:null,ultEnv:null,perm:"none"};
 const auSoporta=()=>typeof window.showDirectoryPicker==="function"&&typeof indexedDB!=="undefined";
 function auDB(){return new Promise((ok,ko)=>{const r=indexedDB.open("eco-envio",1);r.onupgradeneeded=()=>r.result.createObjectStore("k");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 async function auGet(k){try{const db=await auDB();return await new Promise(ok=>{const q=db.transaction("k").objectStore("k").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)})}catch(e){return undefined}}
 async function auSet(k,v){try{const db=await auDB();await new Promise(ok=>{const t=db.transaction("k","readwrite");t.objectStore("k").put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
 function auLog(t,ok){AU.log.unshift({ts:Date.now(),t,ok});AU.log=AU.log.slice(0,40);auSet("log",AU.log);renderAuto()}
-async function auPermiso(pedir){if(!AU.dir)return AU.perm="none";
-  try{let p=await AU.dir.queryPermission({mode:"read"});if(p!=="granted"&&pedir)p=await AU.dir.requestPermission({mode:"read"});return AU.perm=p}catch(e){return AU.perm="denied"}}
+async function auPermiso(pedir){if(!AU.dirs.length)return AU.perm="none";
+  try{let todas="granted";for(const d of AU.dirs){let p=await d.queryPermission({mode:"read"});if(p!=="granted"&&pedir)p=await d.requestPermission({mode:"read"});if(p!=="granted")todas=p}return AU.perm=todas}catch(e){return AU.perm="denied"}}
 async function auArchivos(dir,pre,out,nivel){
   for await(const [n,h] of dir.entries()){if(h.kind==="file"){const t=vmTipo(n);if(t&&t!=="zip")out.push({h,ruta:pre+n})}else if(nivel<2)await auArchivos(h,pre+n+"/",out,nivel+1)}
   return out}
 async function auRevisar(manual){
-  if(AU.ocupado||!AU.dir)return;AU.ocupado=true;renderAuto();
+  if(AU.ocupado||!AU.dirs.length)return;AU.ocupado=true;renderAuto();
   try{
     if(await auPermiso(manual)!=="granted"){auLog("Sin permiso para leer la carpeta.",false);return}
-    const hs=await auArchivos(AU.dir,"",[],0),nuevos=[],marca={};
+    const hs=[];for(const d of AU.dirs)await auArchivos(d,d.name+"/",hs,0);const nuevos=[],marca={};
     for(const x of hs){const f=await x.h.getFile();const m=f.size+"|"+f.lastModified;marca[x.ruta]=m;if(AU.vistos[x.ruta]!==m)nuevos.push(f)}
     AU.ult=Date.now();auSet("ult",AU.ult);
     if(!nuevos.length){AU.vistos=marca;auSet("vistos",marca);auLog(`Sin cambios · ${nf(hs.length)} archivos en la carpeta`,true);return}
@@ -1026,35 +1026,40 @@ async function auRevisar(manual){
     auLog(`${nf(nuevos.length)} ${nuevos.length===1?"archivo nuevo o modificado":"archivos nuevos o modificados"} · ${nf(r.fallas)} fallas nuevas · ${nf(r.pesos)} registros de peso${V.vacios?" · "+V.vacios+" vacíos":""}`,true);
   }catch(e){auLog("Error: "+(e&&e.message||"desconocido"),false)}
   finally{AU.ocupado=false;renderAuto()}}
-function auProgramar(){clearInterval(AU.timer);AU.timer=null;if(AU.on&&AU.dir)AU.timer=setInterval(()=>auRevisar(false),AU.cada*6e4)}
-async function auElegir(){try{const h=await window.showDirectoryPicker({id:"ventomatic",mode:"read"});AU.dir=h;AU.vistos={};await auSet("dir",h);await auSet("vistos",{});AU.perm="granted";auLog(`Carpeta conectada: ${h.name}`,true);if(AU.on){auProgramar();auRevisar(true)}}catch(e){if(e&&e.name!=="AbortError")auLog("No se pudo abrir la carpeta.",false)}}
-async function auIniciar(){if(!AU.dir)return auElegir();AU.on=true;auSet("on",true);auProgramar();await auRevisar(true)}
+function auProgramar(){clearInterval(AU.timer);AU.timer=null;if(AU.on&&AU.dirs.length)AU.timer=setInterval(()=>auRevisar(false),AU.cada*6e4)}
+async function auElegir(){try{const h=await window.showDirectoryPicker({id:"ventomatic",mode:"read"});
+  for(const d of AU.dirs){if(await d.isSameEntry(h)){auLog(`La carpeta "${h.name}" ya estaba conectada.`,true);return}}
+  AU.dirs.push(h);AU.vistos={};await auSet("dirs",AU.dirs);await auSet("vistos",{});AU.perm="granted";auLog(`Carpeta conectada: ${h.name}`,true);if(AU.on){auProgramar();auRevisar(true)}else renderAuto()}catch(e){if(e&&e.name!=="AbortError")auLog("No se pudo abrir la carpeta.",false)}}
+function auQuitar(i){const d=AU.dirs[i];if(!d)return;AU.dirs.splice(i,1);AU.vistos={};auSet("dirs",AU.dirs);auSet("vistos",{});auLog(`Carpeta quitada: ${d.name}`,true);if(!AU.dirs.length&&AU.on){AU.on=false;auSet("on",false);auProgramar()}renderAuto()}
+async function auIniciar(){if(!AU.dirs.length)return auElegir();AU.on=true;auSet("on",true);auProgramar();await auRevisar(true)}
 function auDetener(){AU.on=false;auSet("on",false);auProgramar();auLog("Envío automático detenido",true)}
 function renderAuto(){
   const c=$("#autoCard");if(!c)return;const vis=!!(S.nube&&S.canEdit);c.hidden=!vis;if(!vis)return;
   if(!auSoporta()){$("#auEstado").textContent="";$("#auBody").innerHTML=`<p class="sub" style="margin:0">Disponible en Google Chrome o Microsoft Edge.</p>`;return}
   const hora=t=>t?new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
-  const pend=AU.on&&AU.dir&&AU.perm!=="granted";
+  const pend=AU.on&&AU.dirs.length&&AU.perm!=="granted";
   $("#auEstado").innerHTML=AU.ocupado?"Revisando…":pend?`<b style="color:var(--warn,#b45309)">En pausa · falta permiso</b>`:AU.on?`<b style="color:var(--ok,#15803d)">Activo</b>`:"Detenido";
   $("#auBody").innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <span>Carpeta: <b>${AU.dir?esc(AU.dir.name):"sin conectar"}</b></span>
+      <div style="flex-basis:100%;display:flex;flex-direction:column;gap:4px">${AU.dirs.length?AU.dirs.map((d,i)=>`<div style="display:flex;gap:6px;align-items:center"><span>📁 <b>${esc(d.name)}</b></span><button type="button" class="au-del" data-i="${i}" title="Quitar" style="border:none;background:none;cursor:pointer;color:var(--bad,#b91c1c);font-size:14px">✕</button></div>`).join(""):`<span class="sub">Sin carpetas conectadas</span>`}</div>
       <label style="display:flex;gap:6px;align-items:center">Revisar cada <select id="auCada">${[5,10,15,30,60].map(m=>`<option value="${m}"${m===AU.cada?" selected":""}>${m} min</option>`).join("")}</select></label>
       <span style="flex:1"></span>
-      <button type="button" id="auDir">${AU.dir?"Cambiar carpeta":"Conectar carpeta"}</button>
-      ${AU.dir?`<button type="button" id="auYa"${AU.ocupado?" disabled":""}>Revisar ahora</button>`:""}
-      ${pend?`<button type="button" class="primary" id="auPerm">Reanudar</button>`:AU.on?`<button type="button" id="auStop">Detener</button>`:`<button type="button" class="primary" id="auGo"${AU.dir?"":" disabled"}>Iniciar</button>`}
+      <button type="button" id="auDir">Agregar carpeta</button>
+      ${AU.dirs.length?`<button type="button" id="auYa"${AU.ocupado?" disabled":""}>Revisar ahora</button>`:""}
+      ${pend?`<button type="button" class="primary" id="auPerm">Reanudar</button>`:AU.on?`<button type="button" id="auStop">Detener</button>`:`<button type="button" class="primary" id="auGo"${AU.dirs.length?"":" disabled"}>Iniciar</button>`}
     </div>
     <div class="sub">Última revisión: <b>${hora(AU.ult)}</b> · Último envío: <b>${hora(AU.ultEnv)}</b></div>
     ${AU.log.length?`<div class="tbl-wrap"><table class="t"><thead><tr><th>Hora</th><th>Resultado</th></tr></thead><tbody>${AU.log.slice(0,8).map(l=>`<tr><td class="mono" style="white-space:nowrap">${hora(l.ts)}</td><td${l.ok?"":' style="color:var(--bad,#b91c1c)"'}>${esc(l.t)}</td></tr>`).join("")}</tbody></table></div>`:""}`;
   const on=(id,f)=>{const b=$("#"+id);if(b)b.onclick=f};
   on("auDir",auElegir);on("auYa",()=>auRevisar(true));on("auGo",auIniciar);on("auStop",auDetener);
   on("auPerm",async()=>{if(await auPermiso(true)==="granted"){auProgramar();auRevisar(true)}else renderAuto()});
+  document.querySelectorAll("#auBody .au-del").forEach(b=>b.onclick=()=>auQuitar(+b.dataset.i));
   const sel=$("#auCada");if(sel)sel.onchange=()=>{AU.cada=+sel.value;auSet("cada",AU.cada);auProgramar()}}
 async function auBoot(){
   if(!S.nube||!S.canEdit||!auSoporta()){renderAuto();return}
-  const [dir,cada,vistos,log,on,ult,ultEnv]=await Promise.all(["dir","cada","vistos","log","on","ult","ultEnv"].map(auGet));
-  Object.assign(AU,{dir:dir||null,cada:cada||10,vistos:vistos||{},log:log||[],on:!!on,ult:ult||null,ultEnv:ultEnv||null});
-  if(AU.dir)await auPermiso(false);
+  const [dirs,dir,cada,vistos,log,on,ult,ultEnv]=await Promise.all(["dirs","dir","cada","vistos","log","on","ult","ultEnv"].map(auGet));
+  let L=Array.isArray(dirs)?dirs:[];if(!L.length&&dir)L=[dir];
+  Object.assign(AU,{dirs:L,cada:cada||10,vistos:vistos||{},log:log||[],on:!!on&&L.length>0,ult:ult||null,ultEnv:ultEnv||null});
+  if(AU.dirs.length)await auPermiso(false);
   if(AU.on&&AU.perm==="granted"){auProgramar();auRevisar(false)}else renderAuto()}
 /* horas sin ningún archivo EWU entre la primera y la última hora leídas */
 function huecos(c){if(c.desde==null)return"";const a=Math.floor(c.desde/36e5)*36e5,b=Math.floor(c.hasta/36e5)*36e5,out=[];let ini=null;
